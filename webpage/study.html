@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StudyMate · ห้องอ่านหนังสือ</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="page-study">
+  <div id="stars"></div>
+
+  <header class="card">
+    <svg class="rabbit" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อยมาสคอต">
+      <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+      <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+      <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+      <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+      <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+      <circle cx="60" cy="78" r="27" fill="#fff"/>
+      <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+      <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+      <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+      <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+      <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+      <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+      <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+    </svg>
+    <h1>StudyMate</h1>
+  </header>
+
+  <nav class="site-nav">
+    <a href="index.html">ตาราง &amp; การบ้าน</a>
+    <a class="active" href="study.html">ห้องอ่านหนังสือ</a>
+    <a href="notes.html">โน้ตกำลังใจ</a>
+    <a href="group.html">งานกลุ่ม</a>
+  </nav>
+
+  <main class="card content">
+    <div class="calendar-heading">
+      <svg class="mini-rabbit" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อย">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+        <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+        <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+      </svg>
+      <h2>Focus Room</h2>
+      <svg class="mini-rabbit flip" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อย">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+        <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+        <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+      </svg>
+    </div>
+    <div id="timer-display">00:00</div>
+    <div class="timer-controls">
+      <button id="timer-start">เริ่มอ่าน</button>
+      <button id="timer-pause" disabled>พัก</button>
+      <button id="timer-save" disabled>บันทึก</button>
+    </div>
+    <div id="study-log"></div>
+  </main>
+
+  <main class="card content">
+    <div class="calendar-heading" id="fire-heading">
+      <svg class="mini-rabbit fire-bunny" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อย">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+        <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+        <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+        <g class="face-happy">
+          <path d="M44 90 Q60 106 76 90 Q60 95 44 90 Z" fill="#fff" stroke="#4a3b63" stroke-width="2" stroke-linejoin="round"/>
+          <line x1="53" y1="92" x2="53" y2="95.5" stroke="#4a3b63" stroke-width="1.4"/>
+          <line x1="67" y1="92" x2="67" y2="95.5" stroke="#4a3b63" stroke-width="1.4"/>
+        </g>
+        <g class="face-angry">
+          <path d="M43 64 L58 71" fill="none" stroke="#4a3b63" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M77 64 L62 71" fill="none" stroke="#4a3b63" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M51 96 Q60 89 69 96" fill="none" stroke="#4a3b63" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+        <g class="head-fire">
+          <path d="M60 53 C 67 44 65 37 60 30 C 55 37 53 44 60 53 Z" fill="#ff9d5c"/>
+          <path d="M60 49 C 64 43 63 39 60 35 C 57 39 56 43 60 49 Z" fill="#ffd166"/>
+          <path d="M49 52 C 53 47 52 43 49 39 C 46 43 45 47 49 52 Z" fill="#ff9d5c"/>
+          <path d="M71 52 C 75 47 74 43 71 39 C 68 43 67 47 71 52 Z" fill="#ff9d5c"/>
+        </g>
+      </svg>
+      <h2>กองไฟความขยัน</h2>
+      <svg class="mini-rabbit flip fire-bunny" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อย">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+        <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+        <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+        <g class="face-happy">
+          <path d="M44 90 Q60 106 76 90 Q60 95 44 90 Z" fill="#fff" stroke="#4a3b63" stroke-width="2" stroke-linejoin="round"/>
+          <line x1="53" y1="92" x2="53" y2="95.5" stroke="#4a3b63" stroke-width="1.4"/>
+          <line x1="67" y1="92" x2="67" y2="95.5" stroke="#4a3b63" stroke-width="1.4"/>
+        </g>
+        <g class="face-angry">
+          <path d="M43 64 L58 71" fill="none" stroke="#4a3b63" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M77 64 L62 71" fill="none" stroke="#4a3b63" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M51 96 Q60 89 69 96" fill="none" stroke="#4a3b63" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+        <g class="head-fire">
+          <path d="M60 53 C 67 44 65 37 60 30 C 55 37 53 44 60 53 Z" fill="#ff9d5c"/>
+          <path d="M60 49 C 64 43 63 39 60 35 C 57 39 56 43 60 49 Z" fill="#ffd166"/>
+          <path d="M49 52 C 53 47 52 43 49 39 C 46 43 45 47 49 52 Z" fill="#ff9d5c"/>
+          <path d="M71 52 C 75 47 74 43 71 39 C 68 43 67 47 71 52 Z" fill="#ff9d5c"/>
+        </g>
+      </svg>
+    </div>
+    <svg id="fire-scene" class="fire-scene" viewBox="0 0 340 220" role="img" aria-label="กระต่ายตัวใหญ่อยู่ตรงกลาง มีกระต่ายน้อยสองตัวนั่งข้าง ๆ และดอกไม้บานตามความขยัน">
+      <ellipse cx="170" cy="200" rx="150" ry="18" fill="rgba(255,255,255,0.35)"/>
+      <g id="big-rabbit" transform="translate(128 107) scale(0.7)">
+        <g id="big-rabbit-body">
+          <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+          <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+          <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+          <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+          <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+          <circle cx="60" cy="78" r="27" fill="#fff"/>
+          <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+          <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+          <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+          <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+          <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+          <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+          <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+          <g id="fire-flame">
+            <g class="flame-flick">
+              <ellipse class="fire-glow" cx="60" cy="11" rx="40" ry="41" fill="#ffb066" opacity="0.3"/>
+              <path d="M60 52 C 47 49 42 40 45 30 C 47 22 53 18 53 10 C 53 2 49 -6 60 -30 C 71 -6 67 2 67 10 C 67 18 73 22 75 30 C 78 40 73 49 60 52 Z" fill="#ff9d5c"/>
+              <path d="M60 42 C 54 36 55 28 56 20 C 57 12 55 6 60 -8 C 65 6 63 12 64 20 C 65 28 66 36 60 42 Z" fill="#ffd166"/>
+            </g>
+          </g>
+        </g>
+      </g>
+      <g transform="translate(50 142) scale(0.4)">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+        <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+        <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+      </g>
+      <g transform="translate(242 142) scale(0.4)">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="80" r="3" fill="#4a3b63"/>
+        <circle cx="69" cy="80" r="3" fill="#4a3b63"/>
+        <ellipse cx="60" cy="87" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="86" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="86" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+        <path d="M60 100 L38 94 L38 114 L60 120 Z" fill="#b3a1ec"/>
+        <path d="M60 100 L82 94 L82 114 L60 120 Z" fill="#8f7bd9"/>
+      </g>
+      <g transform="translate(112 194)">
+        <g class="bloom">
+          <circle cy="-4" r="3.4" fill="#ff9ec4"/>
+          <circle cx="4" r="3.4" fill="#ff9ec4"/>
+          <circle cy="4" r="3.4" fill="#ff9ec4"/>
+          <circle cx="-4" r="3.4" fill="#ff9ec4"/>
+          <circle r="2.2" fill="#ffd166"/>
+        </g>
+      </g>
+      <g transform="translate(126 197)">
+        <g class="bloom">
+          <circle cy="-4" r="3.4" fill="#ffd9e8"/>
+          <circle cx="4" r="3.4" fill="#ffd9e8"/>
+          <circle cy="4" r="3.4" fill="#ffd9e8"/>
+          <circle cx="-4" r="3.4" fill="#ffd9e8"/>
+          <circle r="2.2" fill="#ffd166"/>
+        </g>
+      </g>
+      <g transform="translate(138 194)">
+        <g class="bloom">
+          <circle cy="-4" r="3.4" fill="#ff9ec4"/>
+          <circle cx="4" r="3.4" fill="#ff9ec4"/>
+          <circle cy="4" r="3.4" fill="#ff9ec4"/>
+          <circle cx="-4" r="3.4" fill="#ff9ec4"/>
+          <circle r="2.2" fill="#ffd166"/>
+        </g>
+      </g>
+      <g transform="translate(202 194)">
+        <g class="bloom">
+          <circle cy="-4" r="3.4" fill="#ffd9e8"/>
+          <circle cx="4" r="3.4" fill="#ffd9e8"/>
+          <circle cy="4" r="3.4" fill="#ffd9e8"/>
+          <circle cx="-4" r="3.4" fill="#ffd9e8"/>
+          <circle r="2.2" fill="#ffd166"/>
+        </g>
+      </g>
+      <g transform="translate(216 197)">
+        <g class="bloom">
+          <circle cy="-4" r="3.4" fill="#ff9ec4"/>
+          <circle cx="4" r="3.4" fill="#ff9ec4"/>
+          <circle cy="4" r="3.4" fill="#ff9ec4"/>
+          <circle cx="-4" r="3.4" fill="#ff9ec4"/>
+          <circle r="2.2" fill="#ffd166"/>
+        </g>
+      </g>
+      <g transform="translate(228 194)">
+        <g class="bloom">
+          <circle cy="-4" r="3.4" fill="#ffd9e8"/>
+          <circle cx="4" r="3.4" fill="#ffd9e8"/>
+          <circle cy="4" r="3.4" fill="#ffd9e8"/>
+          <circle cx="-4" r="3.4" fill="#ffd9e8"/>
+          <circle r="2.2" fill="#ffd166"/>
+        </g>
+      </g>
+      <g class="petals">
+        <ellipse class="petal" cx="70" cy="6" rx="4" ry="2.2" fill="#ff9ec4"/>
+        <ellipse class="petal" cx="120" cy="6" rx="4.5" ry="2.5" fill="#ffb3d1"/>
+        <ellipse class="petal" cx="170" cy="6" rx="4" ry="2.2" fill="#ffd9e8"/>
+        <ellipse class="petal" cx="220" cy="6" rx="4.5" ry="2.5" fill="#ff9ec4"/>
+        <ellipse class="petal" cx="260" cy="6" rx="4" ry="2.2" fill="#ffb3d1"/>
+        <ellipse class="petal" cx="300" cy="6" rx="4.5" ry="2.5" fill="#ffd9e8"/>
+      </g>
+      <g class="smoke">
+        <circle class="smoke-puff" cx="164" cy="122" r="4" fill="#b9a8d8"/>
+        <circle class="smoke-puff" cx="174" cy="106" r="5" fill="#b9a8d8"/>
+        <circle class="smoke-puff" cx="167" cy="90" r="6" fill="#c9bce8"/>
+      </g>
+    </svg>
+    <div id="fire-status"></div>
+    <div id="fire-days"></div>
+  </main>
+
+  <main class="card content">
+    <div class="calendar-heading">
+      <svg class="mini-rabbit reader" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อยอ่านหนังสือ">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="80" r="3" fill="#4a3b63"/>
+        <circle cx="69" cy="80" r="3" fill="#4a3b63"/>
+        <ellipse cx="60" cy="87" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="86" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="86" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+        <path d="M60 100 L38 94 L38 114 L60 120 Z" fill="#b3a1ec"/>
+        <path d="M60 100 L82 94 L82 114 L60 120 Z" fill="#8f7bd9"/>
+      </svg>
+      <svg class="mini-rabbit glasses" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อยใส่แว่น">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#cfe6ff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#cfe6ff" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="76" r="3" fill="#4a3b63"/>
+        <circle cx="69" cy="76" r="3" fill="#4a3b63"/>
+        <circle cx="51" cy="76" r="7" fill="none" stroke="#4a3b63" stroke-width="2"/>
+        <circle cx="69" cy="76" r="7" fill="none" stroke="#4a3b63" stroke-width="2"/>
+        <path d="M58 76 L62 76" stroke="#4a3b63" stroke-width="2"/>
+        <ellipse cx="60" cy="86" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="86" rx="5" ry="3.5" fill="#cfe6ff" opacity="0.9"/>
+        <ellipse cx="77" cy="86" rx="5" ry="3.5" fill="#cfe6ff" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+      </svg>
+      <h2>สรุปเวลาอ่านในสัปดาห์</h2>
+      <svg class="mini-rabbit sleepy" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อยง่วงนอน">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#e3d9ff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#e3d9ff" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <path d="M46 77 Q51 72 56 77" fill="none" stroke="#4a3b63" stroke-width="2" stroke-linecap="round"/>
+        <path d="M64 77 Q69 72 74 77" fill="none" stroke="#4a3b63" stroke-width="2" stroke-linecap="round"/>
+        <ellipse cx="60" cy="85" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="85" rx="5" ry="3.5" fill="#e3d9ff" opacity="0.9"/>
+        <ellipse cx="77" cy="85" rx="5" ry="3.5" fill="#e3d9ff" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+        <text x="92" y="52" font-size="12" font-weight="bold" fill="#8f7bd9">z</text>
+        <text x="103" y="40" font-size="9" font-weight="bold" fill="#b3a1ec">z</text>
+      </svg>
+      <svg class="mini-rabbit sparkle" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อยมีดาว">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#d5f3e0" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#d5f3e0" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+        <path d="M64 73 Q69 77.5 74 73" fill="none" stroke="#4a3b63" stroke-width="2" stroke-linecap="round"/>
+        <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+        <path d="M97 34 L99.5 39.5 L105.5 40.5 L101 44.5 L102.5 50.5 L97 47.5 L91.5 50.5 L93 44.5 L88.5 40.5 L94.5 39.5 Z" fill="#ffd166"/>
+      </svg>
+    </div>
+    <div class="chart" id="study-chart"></div>
+    <div id="chart-total"></div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

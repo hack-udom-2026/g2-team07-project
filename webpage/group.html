@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StudyMate · งานกลุ่ม</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="page-group">
+  <div id="stars"></div>
+
+  <header class="card">
+    <svg class="rabbit" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อยมาสคอต">
+      <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+      <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+      <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+      <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+      <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+      <circle cx="60" cy="78" r="27" fill="#fff"/>
+      <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+      <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+      <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+      <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+      <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+      <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+      <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+    </svg>
+    <h1>StudyMate</h1>
+  </header>
+
+  <nav class="site-nav">
+    <a href="index.html">ตาราง &amp; การบ้าน</a>
+    <a href="study.html">ห้องอ่านหนังสือ</a>
+    <a href="notes.html">โน้ตกำลังใจ</a>
+    <a class="active" href="group.html">งานกลุ่ม</a>
+  </nav>
+
+  <main class="card content">
+    <div class="calendar-heading">
+      <svg class="mini-rabbit" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อย">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+        <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+        <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+      </svg>
+      <h2>งานกลุ่มของเรา</h2>
+      <svg class="mini-rabbit flip" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อย">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+        <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+        <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+      </svg>
+    </div>
+    <form id="group-form" class="group-form">
+      <label>
+        <span>ชื่องาน</span>
+        <input type="text" id="group-task-input" placeholder="เช่น ทำสไลด์นำเสนอ" required>
+      </label>
+      <label>
+        <span>รายวิชา</span>
+        <input type="text" id="group-subject-input" placeholder="เช่น คณิตศาสตร์">
+      </label>
+      <label>
+        <span>ผู้รับผิดชอบงาน</span>
+        <input type="text" id="group-member-input" placeholder="ชื่อสมาชิกในกลุ่ม">
+      </label>
+      <label>
+        <span>วันกำหนดส่ง</span>
+        <input type="date" id="group-due-input">
+      </label>
+      <label class="full">
+        <span>รายละเอียดงาน</span>
+        <textarea id="group-detail-input" rows="2" placeholder="เขียนรายละเอียดของงานกลุ่ม"></textarea>
+      </label>
+      <button type="submit">เพิ่มงาน</button>
+    </form>
+    <div id="group-list"></div>
+    <div class="group-total">
+      <div class="group-bar total">
+        <div id="group-total-bar" class="group-bar-fill total"></div>
+      </div>
+      <div id="group-total-text"></div>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

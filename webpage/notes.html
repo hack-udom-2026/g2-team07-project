@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StudyMate · โน้ตกำลังใจ</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="page-notes">
+  <div id="stars"></div>
+
+  <header class="card">
+    <svg class="rabbit" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อยมาสคอต">
+      <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+      <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+      <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+      <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+      <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+      <circle cx="60" cy="78" r="27" fill="#fff"/>
+      <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+      <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+      <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+      <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+      <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+      <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+      <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+    </svg>
+    <h1>StudyMate</h1>
+  </header>
+
+  <nav class="site-nav">
+    <a href="index.html">ตาราง &amp; การบ้าน</a>
+    <a href="study.html">ห้องอ่านหนังสือ</a>
+    <a class="active" href="notes.html">โน้ตกำลังใจ</a>
+    <a href="group.html">งานกลุ่ม</a>
+  </nav>
+
+  <main class="card content">
+    <div class="calendar-heading">
+      <svg class="mini-rabbit reader" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อยอ่านหนังสือ">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="80" r="3" fill="#4a3b63"/>
+        <circle cx="69" cy="80" r="3" fill="#4a3b63"/>
+        <ellipse cx="60" cy="87" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="86" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="86" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+        <path d="M60 100 L38 94 L38 114 L60 120 Z" fill="#b3a1ec"/>
+        <path d="M60 100 L82 94 L82 114 L60 120 Z" fill="#8f7bd9"/>
+      </svg>
+      <h2>Goal Achievement</h2>
+      <svg class="mini-rabbit flip sparkle" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อยมีดาว">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#d5f3e0" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#d5f3e0" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+        <path d="M64 73 Q69 77.5 74 73" fill="none" stroke="#4a3b63" stroke-width="2" stroke-linecap="round"/>
+        <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+        <path d="M97 34 L99.5 39.5 L105.5 40.5 L101 44.5 L102.5 50.5 L97 47.5 L91.5 50.5 L93 44.5 L88.5 40.5 L94.5 39.5 Z" fill="#ffd166"/>
+      </svg>
+    </div>
+    <form id="note-form" class="note-form">
+      <textarea id="note-input" rows="3" placeholder="เขียนความประทับใจในตัวเองและการอ่านหนังสือในสัปดาห์นี้..."></textarea>
+      <button type="submit">แปะโน้ต</button>
+    </form>
+    <div id="note-board" class="note-board"></div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
