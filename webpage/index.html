@@ -3,11 +3,125 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>การบ้านของฉัน</title>
+  <title>StudyMate</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>การบ้านของฉัน</h1>
+  <div id="stars"></div>
+
+  <header class="card">
+    <svg class="rabbit" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อยมาสคอต">
+      <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+      <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+      <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+      <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+      <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+      <circle cx="60" cy="78" r="27" fill="#fff"/>
+      <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+      <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+      <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+      <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+      <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+      <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+      <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+    </svg>
+    <h1>StudyMate</h1>
+  </header>
+
+  <main class="card content">
+    <div class="calendar-heading">
+      <svg class="mini-rabbit" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อย">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+        <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+        <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+      </svg>
+      <h2>Homework &amp; Exam Calendar</h2>
+      <svg class="mini-rabbit flip" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อย">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+        <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+        <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+      </svg>
+    </div>
+    <form id="add-form">
+      <label>
+        <span>การบ้าน</span>
+        <input type="text" id="title" placeholder="ชื่อการบ้าน" required>
+      </label>
+      <label>
+        <span>วันส่งงาน</span>
+        <input type="date" id="due">
+      </label>
+      <label>
+        <span>วันสอบ</span>
+        <input type="date" id="exam">
+      </label>
+      <button type="submit">เพิ่ม</button>
+    </form>
+    <div id="homework-list"></div>
+  </main>
+
+  <main class="card content">
+    <div class="calendar-heading">
+      <svg class="mini-rabbit" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อย">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+        <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+        <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+      </svg>
+      <h2>Focus Room</h2>
+      <svg class="mini-rabbit flip" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อย">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+        <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+        <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+      </svg>
+    </div>
+    <div id="timer-display">00:00</div>
+    <div class="timer-controls">
+      <button id="timer-start">เริ่มอ่าน</button>
+      <button id="timer-pause" disabled>พัก</button>
+      <button id="timer-save" disabled>บันทึก</button>
+    </div>
+    <div id="study-log"></div>
+  </main>
 
   <script src="script.js"></script>
 </body>
