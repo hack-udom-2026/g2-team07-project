@@ -1,6 +1,7 @@
 /* CSS: หน้าตา สี ขนาด ตำแหน่ง */
+/* ฟอนต์หลักคือ Mali (ลายมือน่ารัก อ่านง่าย) โหลดจาก Google Fonts ถ้าไม่มีเน็ตจะใช้ฟอนต์สำรองตามลำดับ */
 body {
-  font-family: "Leelawadee UI", "Noto Sans Thai", "Sarabun", system-ui, sans-serif;
+  font-family: "Mali", "Leelawadee UI", "Noto Sans Thai", "Sarabun", system-ui, sans-serif;
   min-height: 100vh;
   line-height: 1.7;
   letter-spacing: 0.2px;
@@ -11,46 +12,46 @@ body {
 /* ตัวหนังสืออ่านสบายตา + หัวข้อฟอนต์น่ารักคนละแบบในแต่ละหน้า */
 body.page-calendar {
   --page-accent: #8f7bd9;
-  font-family: "Leelawadee UI", "Sukhumvit Set", "Sarabun", "Noto Sans Thai", "Thonburi", system-ui, sans-serif;
+  font-family: "Mali", "Leelawadee UI", "Sukhumvit Set", "Sarabun", "Noto Sans Thai", "Thonburi", system-ui, sans-serif;
   font-size: 1.06rem;
 }
 
 body.page-study {
   --page-accent: #ff8f5c;
-  font-family: "Sukhumvit Set", "Leelawadee UI", "Sarabun", "Noto Sans Thai", "Thonburi", system-ui, sans-serif;
+  font-family: "Mali", "Sukhumvit Set", "Leelawadee UI", "Sarabun", "Noto Sans Thai", "Thonburi", system-ui, sans-serif;
   font-size: 1.06rem;
 }
 
 body.page-notes {
   --page-accent: #ff8fb3;
-  font-family: "Thonburi", "Leelawadee UI", "Sarabun", "Noto Sans Thai", system-ui, sans-serif;
+  font-family: "Mali", "Thonburi", "Leelawadee UI", "Sarabun", "Noto Sans Thai", system-ui, sans-serif;
   font-size: 1.06rem;
 }
 
 body.page-group {
   --page-accent: #3fbf77;
-  font-family: "Sarabun", "Leelawadee UI", "Sukhumvit Set", "Noto Sans Thai", system-ui, sans-serif;
+  font-family: "Mali", "Sarabun", "Leelawadee UI", "Sukhumvit Set", "Noto Sans Thai", system-ui, sans-serif;
   font-size: 1.06rem;
 }
 
 body.page-calendar h1,
 body.page-calendar h2 {
-  font-family: "DilleniaUPC", "JasmineUPC", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif;
+  font-family: "Mali", "DilleniaUPC", "JasmineUPC", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif;
 }
 
 body.page-study h1,
 body.page-study h2 {
-  font-family: "BrowalliaUPC", "DilleniaUPC", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif;
+  font-family: "Mali", "BrowalliaUPC", "DilleniaUPC", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif;
 }
 
 body.page-notes h1,
 body.page-notes h2 {
-  font-family: "FreesiaUPC", "IrisUPC", "KodchiangUPC", "Purisa", "Segoe Print", system-ui, cursive;
+  font-family: "Mali", "FreesiaUPC", "IrisUPC", "KodchiangUPC", "Purisa", "Segoe Print", system-ui, cursive;
 }
 
 body.page-group h1,
 body.page-group h2 {
-  font-family: "JasmineUPC", "LilyUPC", "Silom", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif;
+  font-family: "Mali", "JasmineUPC", "LilyUPC", "Silom", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif;
 }
 
 body.page-calendar h2,
@@ -90,7 +91,7 @@ body.page-group h1 {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.6));
   border: 1px solid rgba(255, 255, 255, 0.85);
   color: #4a3b63;
-  font-family: "LilyUPC", "JasmineUPC", "DilleniaUPC", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif;
+  font-family: "Mali", "LilyUPC", "JasmineUPC", "DilleniaUPC", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif;
   font-size: 1.45rem;
   font-weight: 400;
   letter-spacing: 0.5px;
@@ -151,9 +152,9 @@ body.page-group h1 {
 h1 {
   margin: 0;
   text-align: center;
-  font-family: "Sawasdee", "Sukhumvit Set", "BrowalliaUPC", "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif;
+  font-family: "Mali", "Sawasdee", "Sukhumvit Set", "BrowalliaUPC", "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif;
   font-size: 2.7rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 1.5px;
   color: #4a3b63;
   text-shadow: 0 2px 5px rgba(143, 123, 217, 0.35);
@@ -171,7 +172,7 @@ h1 {
 h2 {
   margin: 0;
   text-align: center;
-  font-family: "Sukhumvit Set", "Leelawadee UI", "Garuda", "Noto Sans Thai", system-ui, sans-serif;
+  font-family: "Mali", "Sukhumvit Set", "Leelawadee UI", "Garuda", "Noto Sans Thai", system-ui, sans-serif;
   font-size: 1.75rem;
   font-weight: 700;
   letter-spacing: 0.5px;
@@ -782,7 +783,7 @@ button:disabled {
 
 .sticky-text {
   margin: 6px 0 0;
-  font-family: "Purisa", "FreesiaUPC", "IrisUPC", "Segoe Print", cursive;
+  font-family: "Mali", "Purisa", "FreesiaUPC", "IrisUPC", "Segoe Print", cursive;
   font-size: 1.05rem;
   line-height: 1.6;
   color: #4a3b63;
@@ -1024,4 +1025,449 @@ button:disabled {
   margin-top: 8px;
   color: #4a3b63;
   font-weight: 700;
+}
+
+/* ---------- หน้า เกมต่อภาพความรู้ ---------- */
+
+body.page-puzzle {
+  --page-accent: #4fa8e8;
+  font-family: "Mali", "IrisUPC", "DilleniaUPC", "Leelawadee UI", "Sarabun", "Noto Sans Thai", "Thonburi", system-ui, sans-serif;
+  font-size: 1.06rem;
+}
+
+body.page-puzzle h1,
+body.page-puzzle h2 {
+  font-family: "Mali", "IrisUPC", "KodchiangUPC", "DilleniaUPC", "Sukhumvit Set", "Thonburi", "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif;
+}
+
+body.page-puzzle h2 {
+  font-size: 1.9rem;
+}
+
+body.page-puzzle h1 {
+  font-size: 2.9rem;
+}
+
+.puzzle-card {
+  width: min(780px, 96%);
+}
+
+.puzzle-hint {
+  margin: 0 0 14px;
+  text-align: center;
+  color: #4a3b63;
+  font-size: 0.95rem;
+}
+
+.puzzle-picker,
+.puzzle-levels {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.picker-btn,
+.puzzle-levels button {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  color: #4a3b63;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.picker-btn:hover,
+.puzzle-levels button:hover {
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.picker-btn.active,
+.puzzle-levels button.active {
+  background: linear-gradient(135deg, #4fa8e8, #8fd0f5);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.puzzle-play {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.puzzle-board-wrap {
+  flex: 1 1 340px;
+  max-width: 460px;
+}
+
+.puzzle-board {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), 1fr);
+  grid-template-rows: repeat(var(--rows, 3), 1fr);
+  gap: 4px;
+  aspect-ratio: 3 / 2;
+  padding: 8px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.35);
+  border: 1px dashed rgba(79, 168, 232, 0.6);
+  user-select: none;
+}
+
+.jig-piece {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.jig-piece:hover {
+  transform: scale(1.04);
+  box-shadow: 0 3px 10px rgba(79, 168, 232, 0.45);
+  z-index: 2;
+}
+
+.jig-piece .jig-art {
+  position: absolute;
+  pointer-events: none;
+}
+
+.jig-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.jig-piece.picked {
+  z-index: 3;
+  outline: 3px dashed #4fa8e8;
+  outline-offset: -3px;
+  animation: jigwiggle 0.5s ease-in-out infinite;
+}
+
+@keyframes jigwiggle {
+  0%, 100% { transform: scale(0.94) rotate(0deg); }
+  25% { transform: scale(0.94) rotate(-1.6deg); }
+  75% { transform: scale(0.94) rotate(1.6deg); }
+}
+
+.jig-piece.correct {
+  cursor: default;
+  box-shadow: inset 0 0 0 2px rgba(63, 191, 119, 0.85);
+}
+
+.jig-piece.correct:hover {
+  transform: none;
+  box-shadow: inset 0 0 0 2px rgba(63, 191, 119, 0.85);
+}
+
+.jig-piece.correct::after {
+  content: "✓";
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #3fbf77;
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.puzzle-side {
+  width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.puzzle-preview-box {
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  text-align: center;
+}
+
+.puzzle-preview-label {
+  margin-bottom: 6px;
+  color: #4a3b63;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.puzzle-preview svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+/* สถิติเกม (เวลา คะแนน ชิ้นที่ต่อถูก จำนวนสลับ) อยู่ใน .puzzle-stats ด้านล่าง */
+
+.puzzle-restart,
+.puzzle-next {
+  background: #4fa8e8;
+}
+
+.puzzle-restart:hover,
+.puzzle-next:hover {
+  background: #3d92d1;
+}
+
+.puzzle-win {
+  display: none;
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 16px;
+  text-align: center;
+  background: linear-gradient(135deg, rgba(124, 220, 158, 0.35), rgba(63, 191, 119, 0.25));
+  border: 1px solid rgba(63, 191, 119, 0.5);
+}
+
+.puzzle-win.show {
+  display: block;
+  animation: winpop 0.45s ease-out;
+}
+
+@keyframes winpop {
+  0% { transform: scale(0.7); opacity: 0; }
+  70% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+.puzzle-win-title {
+  color: #2e7d4f;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.puzzle-fact {
+  margin: 10px 0 12px;
+  color: #4a3b63;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 620px) {
+  .puzzle-side {
+    width: 100%;
+  }
+}
+
+/* หมวดหมู่ภาพ */
+.puzzle-categories {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.cat-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(79, 168, 232, 0.45);
+  color: #4a3b63;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.cat-btn:hover {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.cat-btn.active {
+  background: linear-gradient(135deg, #4fa8e8, #8fd0f5);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+/* กล่องสถิติ เวลา คะแนน ชิ้นที่ต่อถูก จำนวนสลับ */
+.puzzle-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.stat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  text-align: center;
+}
+
+.stat-label {
+  color: #4a3b63;
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+.stat-value {
+  color: #4a3b63;
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-value.accent {
+  color: #2f88cc;
+}
+
+.stat-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 2px 4px;
+  border: 1px solid rgba(79, 168, 232, 0.5);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  font-family: inherit;
+  text-align: center;
+}
+
+.stat-input:focus {
+  outline: 2px solid #4fa8e8;
+  outline-offset: 1px;
+}
+
+/* ปุ่มควบคุม เริ่มเกม คำใบ้ สลับชิ้นใหม่ */
+.puzzle-controls {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.puzzle-start {
+  background: #3fbf77;
+  padding: 12px 26px;
+  font-size: 1.05rem;
+}
+
+.puzzle-start:hover {
+  background: #35a568;
+}
+
+.puzzle-hint-btn {
+  background: #f2a65a;
+}
+
+.puzzle-hint-btn:hover {
+  background: #e08f3f;
+}
+
+/* ผ้าคลุมก่อนเริ่มเกม */
+.puzzle-board-wrap {
+  position: relative;
+}
+
+.puzzle-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(3px);
+  color: #4a3b63;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.puzzle-overlay.hidden {
+  display: none;
+}
+
+.puzzle-board.waiting .jig-piece {
+  cursor: default;
+}
+
+.puzzle-board.waiting .jig-piece:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* กล่องชนะเกม ดาวและสรุปผล */
+.puzzle-stars {
+  color: #f5b301;
+  font-size: 1.7rem;
+  letter-spacing: 8px;
+  margin: 2px 0;
+  text-shadow: 0 2px 3px rgba(122, 92, 30, 0.35);
+}
+
+.puzzle-win-stats {
+  color: #2e7d4f;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.puzzle-win-buttons {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* กล่องวิธีเล่น */
+.puzzle-how {
+  margin-top: 18px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px dashed rgba(79, 168, 232, 0.6);
+}
+
+.puzzle-how summary {
+  color: #4a3b63;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.puzzle-how ol {
+  margin: 10px 0 4px;
+  padding-left: 24px;
+  color: #4a3b63;
+  font-size: 0.92rem;
+}
+
+.puzzle-how li {
+  margin-bottom: 5px;
+}
+
+/* ไอคอนประกอบเมนูและหัวข้อ (ฉีดจาก script.js) */
+.nav-icon {
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 8px;
+  vertical-align: -0.22em;
+  fill: currentColor;
+}
+
+.h2-icon {
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: 8px;
+  vertical-align: -0.15em;
+  fill: var(--page-accent, #8f7bd9);
 }

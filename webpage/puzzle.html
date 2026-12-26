@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StudyMate · เกมต่อภาพความรู้</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="page-puzzle">
+  <div id="stars"></div>
+
+  <header class="card">
+    <svg class="rabbit" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อยมาสคอต">
+      <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+      <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+      <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+      <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+      <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+      <circle cx="60" cy="78" r="27" fill="#fff"/>
+      <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+      <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+      <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+      <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+      <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+      <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+      <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+    </svg>
+    <h1>StudyMate</h1>
+  </header>
+
+  <nav class="site-nav">
+    <a href="index.html">ตาราง &amp; การบ้าน</a>
+    <a href="study.html">ห้องอ่านหนังสือ</a>
+    <a href="notes.html">โน้ตกำลังใจ</a>
+    <a href="group.html">งานกลุ่ม</a>
+    <a class="active" href="puzzle.html">เกมจิ๊กซอว์</a>
+  </nav>
+
+  <main class="card content puzzle-card">
+    <div class="calendar-heading">
+      <svg class="mini-rabbit glasses" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อยใส่แว่น">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#cfe6ff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#cfe6ff" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="76" r="3" fill="#4a3b63"/>
+        <circle cx="69" cy="76" r="3" fill="#4a3b63"/>
+        <circle cx="51" cy="76" r="7" fill="none" stroke="#4a3b63" stroke-width="2"/>
+        <circle cx="69" cy="76" r="7" fill="none" stroke="#4a3b63" stroke-width="2"/>
+        <path d="M58 76 L62 76" stroke="#4a3b63" stroke-width="2"/>
+        <ellipse cx="60" cy="86" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="86" rx="5" ry="3.5" fill="#cfe6ff" opacity="0.9"/>
+        <ellipse cx="77" cy="86" rx="5" ry="3.5" fill="#cfe6ff" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+      </svg>
+      <h2>เกมต่อภาพความรู้</h2>
+      <svg class="mini-rabbit flip" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อย">
+        <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+        <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+        <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+        <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+        <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+        <circle cx="60" cy="78" r="27" fill="#fff"/>
+        <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+        <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+        <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+        <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+        <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+        <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+      </svg>
+    </div>
+    <p class="puzzle-hint">เลือกหมวดหมู่ ภาพความรู้ และระดับความยาก แล้วกดปุ่ม "เริ่มเกม" — หนึ่งเกมมีเวลา 30 นาที และกรอกคะแนนเองได้ที่ช่องคะแนน</p>
+    <div id="puzzle-categories" class="puzzle-categories"></div>
+    <div id="puzzle-picker" class="puzzle-picker"></div>
+    <div id="puzzle-levels" class="puzzle-levels">
+      <button type="button" data-cols="3" data-rows="2">ง่าย 3×2</button>
+      <button type="button" class="active" data-cols="4" data-rows="3">ปกติ 4×3</button>
+      <button type="button" data-cols="6" data-rows="4">ยาก 6×4</button>
+    </div>
+    <div class="puzzle-play">
+      <div class="puzzle-board-wrap">
+        <div id="puzzle-board" class="puzzle-board"></div>
+        <div id="puzzle-overlay" class="puzzle-overlay">กดปุ่ม "เริ่มเกม" หรือกดตรงนี้<br>เพื่อเริ่มต่อภาพ</div>
+      </div>
+      <aside class="puzzle-side">
+        <div class="puzzle-preview-box">
+          <div class="puzzle-preview-label">ภาพต้นฉบับ · <span id="puzzle-preview-name"></span></div>
+          <div id="puzzle-preview" class="puzzle-preview"></div>
+        </div>
+        <div class="puzzle-stats">
+          <div class="stat-box">
+            <span class="stat-label">เวลาที่เหลือ</span>
+            <span id="puzzle-time" class="stat-value accent">30:00</span>
+          </div>
+          <div class="stat-box">
+            <label class="stat-label" for="puzzle-score">คะแนน (กรอกเอง)</label>
+            <input id="puzzle-score" class="stat-value stat-input" type="number" min="0" step="1" value="0" inputmode="numeric">
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">ต่อถูกแล้ว</span>
+            <span id="puzzle-progress" class="stat-value">0/12 ชิ้น</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">สลับไปแล้ว</span>
+            <span id="puzzle-moves" class="stat-value">0 ครั้ง</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <div class="puzzle-controls">
+      <button type="button" id="puzzle-start" class="puzzle-start">เริ่มเกม</button>
+      <button type="button" id="puzzle-hint" class="puzzle-hint-btn" disabled>คำใบ้ (เหลือ 3)</button>
+      <button type="button" id="puzzle-restart" class="puzzle-restart">สลับชิ้นใหม่</button>
+    </div>
+    <div id="puzzle-win" class="puzzle-win">
+      <div class="puzzle-win-title">เก่งมาก! ต่อสำเร็จ</div>
+      <div id="puzzle-stars" class="puzzle-stars"></div>
+      <div id="puzzle-win-stats" class="puzzle-win-stats"></div>
+      <p id="puzzle-fact" class="puzzle-fact"></p>
+      <div class="puzzle-win-buttons">
+        <button type="button" id="puzzle-again" class="puzzle-next">เล่นอีกครั้ง</button>
+        <button type="button" id="puzzle-next" class="puzzle-next">เล่นภาพถัดไป</button>
+      </div>
+    </div>
+    <details class="puzzle-how">
+      <summary>วิธีเล่นเกมจิ๊กซอว์</summary>
+      <ol>
+        <li>จิ๊กซอว์คือเกมต่อภาพ ภาพหนึ่งถูกตัดเป็นชิ้น ๆ แล้วสลับตำแหน่งกันไว้ หน้าที่ของเราคือสลับชิ้นกลับให้กลายเป็นภาพเดิมให้ไวที่สุด</li>
+        <li>เลือกหมวดหมู่ ภาพความรู้ และระดับความยาก (ง่าย 3×2, ปกติ 4×3, ยาก 6×4) แล้วกดปุ่ม "เริ่มเกม" นาฬิกาจะเริ่มนับถอยหลังจาก 30:00 ทันที</li>
+        <li>กดชิ้นแรก แล้วกดชิ้นที่สอง ชิ้นทั้งสองจะสลับที่กันทันที ดู "ภาพต้นฉบับ" ข้าง ๆ เป็นแนวทางได้</li>
+        <li>ชิ้นที่อยู่ตรงตำแหน่งแล้วจะมีติ๊กเขียว และขยับไม่ได้อีก</li>
+        <li>ติดตรงไหนกดปุ่ม "คำใบ้" ได้ 3 ครั้ง คำใบ้จะช่วยวางชิ้นที่ยังผิดตำแหน่งให้ถูก 1 ชิ้น</li>
+        <li>หนึ่งเกมมีเวลา 30 นาที ถ้าหมดเวลาก่อนต่อครบต้องกด "สลับชิ้นใหม่" เพื่อเริ่มเกมใหม่ และพิมพ์คะแนนเองได้ที่ช่องคะแนน</li>
+        <li>ต่อครบทุกชิ้นจะได้ดาว คะแนนสรุป และความรู้จากภาพนั้น แล้วกด "เล่นภาพถัดไป" ต่อได้เลย</li>
+      </ol>
+    </details>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
