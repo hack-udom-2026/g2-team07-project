@@ -5,6 +5,12 @@ import { env } from "cloudflare:workers";
 
 const app = express();
 app.use(express.json());
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "same-origin");
+  res.setHeader("X-Frame-Options", "DENY");
+  next();
+});
 
 let tablesReady = null;
 
@@ -67,6 +73,39 @@ function ensureTables() {
           at TEXT NOT NULL
         )
       `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS users (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          email TEXT NOT NULL UNIQUE,
+          password_hash TEXT NOT NULL,
+          password_salt TEXT NOT NULL,
+          display_name TEXT NOT NULL DEFAULT '',
+          bio TEXT NOT NULL DEFAULT '',
+          school TEXT NOT NULL DEFAULT '',
+          grade TEXT NOT NULL DEFAULT '',
+          avatar TEXT NOT NULL DEFAULT '🌸',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS sessions (
+          token_hash TEXT PRIMARY KEY,
+          user_id INTEGER NOT NULL,
+          expires_at TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        )
+      `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS password_resets (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER NOT NULL,
+          code_hash TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          used INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL
+        )
+      `),
     ]).catch((error) => {
       tablesReady = null;
       throw error;
@@ -88,6 +127,371 @@ function parseTask(row) {
   }
   return { ...row, steps: Array.isArray(steps) ? steps : [] };
 }
+
+// ---------- auth helpers ----------
+
+const encoder = new TextEncoder();
+const SESSION_COOKIE = "studymate_session";
+const SESSION_DAYS = 7;
+const PBKDF2_ITERATIONS = 100000;
+
+function bytesToB64(bytes) {
+  let binary = "";
+  for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function b64ToBytes(text) {
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+async function sha256(text) {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(text));
+  return bytesToB64(digest);
+}
+
+async function hashPassword(password, saltText) {
+  const salt = saltText ? b64ToBytes(saltText) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+    key,
+    256
+  );
+  return { hash: bytesToB64(bits), salt: bytesToB64(salt) };
+}
+
+function randomBase64Url(bytes = 32) {
+  const data = crypto.getRandomValues(new Uint8Array(bytes));
+  let binary = "";
+  for (const byte of data) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function safeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function readCookies(req) {
+  const header = req.headers.cookie || "";
+  const cookies = {};
+  for (const part of header.split(";")) {
+    const index = part.indexOf("=");
+    if (index === -1) continue;
+    const key = part.slice(0, index).trim();
+    const value = part.slice(index + 1).trim();
+    if (key) cookies[key] = decodeURIComponent(value);
+  }
+  return cookies;
+}
+
+function secureFlag(req) {
+  return req.secure || req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
+}
+
+function setSessionCookie(req, res, token) {
+  const maxAge = SESSION_DAYS * 24 * 60 * 60;
+  res.setHeader(
+    "Set-Cookie",
+    `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secureFlag(req)}`
+  );
+}
+
+function clearSessionCookie(req, res) {
+  res.setHeader(
+    "Set-Cookie",
+    `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag(req)}`
+  );
+}
+
+function normalizeEmail(value) {
+  return clean(value).toLowerCase();
+}
+
+function validEmail(email) {
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function publicUser(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    email: row.email,
+    display_name: row.display_name,
+    bio: row.bio,
+    school: row.school,
+    grade: row.grade,
+    avatar: row.avatar,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+async function createSession(req, res, userId) {
+  const token = randomBase64Url(32);
+  const tokenHash = await sha256(token);
+  const now = new Date();
+  const expires = new Date(now.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  await env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now.toISOString()).run();
+  await env.DB.prepare(
+    "INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)"
+  )
+    .bind(tokenHash, userId, expires, now.toISOString())
+    .run();
+  setSessionCookie(req, res, token);
+}
+
+async function getAuth(req) {
+  const token = readCookies(req)[SESSION_COOKIE];
+  if (!token) return null;
+  await ensureTables();
+  const tokenHash = await sha256(token);
+  const row = await env.DB.prepare(
+    `SELECT users.*, sessions.expires_at AS session_expires_at
+     FROM sessions JOIN users ON users.id = sessions.user_id
+     WHERE sessions.token_hash = ?`
+  )
+    .bind(tokenHash)
+    .first();
+  if (!row) return null;
+  if (row.session_expires_at <= new Date().toISOString()) {
+    await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
+    return null;
+  }
+  return { user: row, tokenHash };
+}
+
+async function requireAuth(req, res) {
+  const auth = await getAuth(req);
+  if (!auth) {
+    res.status(401).json({ error: "กรุณาเข้าสู่ระบบก่อน" });
+    return null;
+  }
+  return auth;
+}
+
+// ---------- auth ----------
+
+app.post("/api/auth/register", async (req, res) => {
+  await ensureTables();
+  const email = normalizeEmail(req.body?.email);
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  const displayName = clean(req.body?.display_name) || email.split("@")[0] || "";
+  if (!validEmail(email)) return res.status(400).json({ error: "อีเมลไม่ถูกต้อง" });
+  if (password.length < 8) {
+    return res.status(400).json({ error: "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร" });
+  }
+  if (password.length > 128) {
+    return res.status(400).json({ error: "รหัสผ่านยาวเกินไป" });
+  }
+  if (!displayName || displayName.length > 60) {
+    return res.status(400).json({ error: "ชื่อที่แสดงต้องมี 1-60 ตัวอักษร" });
+  }
+  const existing = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first();
+  if (existing) return res.status(409).json({ error: "อีเมลนี้สมัครสมาชิกแล้ว" });
+  const { hash, salt } = await hashPassword(password);
+  const now = new Date().toISOString();
+  let row;
+  try {
+    row = await env.DB.prepare(
+      `INSERT INTO users (email, password_hash, password_salt, display_name, bio, school, grade, avatar, created_at, updated_at)
+       VALUES (?, ?, ?, ?, '', '', '', '🌸', ?, ?) RETURNING *`
+    )
+      .bind(email, hash, salt, displayName, now, now)
+      .first();
+  } catch (error) {
+    if (String(error?.message || "").includes("UNIQUE")) {
+      return res.status(409).json({ error: "อีเมลนี้สมัครสมาชิกแล้ว" });
+    }
+    throw error;
+  }
+  await createSession(req, res, row.id);
+  res.status(201).json(publicUser(row));
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  await ensureTables();
+  const email = normalizeEmail(req.body?.email);
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  if (!email || !password) {
+    return res.status(400).json({ error: "ต้องกรอกอีเมลและรหัสผ่าน" });
+  }
+  const user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  if (!user) return res.status(401).json({ error: "อีเมลหรือรหัสผ่านไม่ถูกต้อง" });
+  const { hash } = await hashPassword(password, user.password_salt);
+  if (!safeEqual(hash, user.password_hash)) {
+    return res.status(401).json({ error: "อีเมลหรือรหัสผ่านไม่ถูกต้อง" });
+  }
+  await createSession(req, res, user.id);
+  res.json(publicUser(user));
+});
+
+app.get("/api/auth/me", async (req, res) => {
+  const auth = await getAuth(req);
+  if (!auth) return res.status(401).json({ error: "ยังไม่ได้เข้าสู่ระบบ" });
+  res.json(publicUser(auth.user));
+});
+
+app.post("/api/auth/logout", async (req, res) => {
+  await ensureTables();
+  const token = readCookies(req)[SESSION_COOKIE];
+  if (token) {
+    const tokenHash = await sha256(token);
+    await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
+  }
+  clearSessionCookie(req, res);
+  res.status(204).end();
+});
+
+app.post("/api/auth/forgot-password", async (req, res) => {
+  await ensureTables();
+  const email = normalizeEmail(req.body?.email);
+  if (!validEmail(email)) return res.status(400).json({ error: "อีเมลไม่ถูกต้อง" });
+  const user = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first();
+  const genericMessage = "ถ้ามีอีเมลนี้ในระบบ ระบบได้สร้างรหัสสำหรับตั้งรหัสผ่านใหม่แล้ว";
+  if (!user) return res.json({ message: genericMessage });
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+  const codeHash = await sha256(code);
+  const now = new Date();
+  const expires = new Date(now.getTime() + 15 * 60 * 1000).toISOString();
+  await env.DB.prepare("UPDATE password_resets SET used = 1 WHERE user_id = ? AND used = 0")
+    .bind(user.id)
+    .run();
+  await env.DB.prepare(
+    "INSERT INTO password_resets (user_id, code_hash, expires_at, used, created_at) VALUES (?, ?, ?, 0, ?)"
+  )
+    .bind(user.id, codeHash, expires, now.toISOString())
+    .run();
+  res.json({
+    message: "สร้างรหัสตั้งรหัสผ่านใหม่แล้ว (หมดอายุใน 15 นาที)",
+    resetCode: code,
+  });
+});
+
+app.post("/api/auth/reset-password", async (req, res) => {
+  await ensureTables();
+  const email = normalizeEmail(req.body?.email);
+  const code = clean(req.body?.code);
+  const newPassword = typeof req.body?.new_password === "string" ? req.body.new_password : "";
+  if (!validEmail(email)) return res.status(400).json({ error: "อีเมลไม่ถูกต้อง" });
+  if (!/^\d{6}$/.test(code)) return res.status(400).json({ error: "รหัสต้องเป็นตัวเลข 6 หลัก" });
+  if (newPassword.length < 8) {
+    return res.status(400).json({ error: "รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร" });
+  }
+  if (newPassword.length > 128) {
+    return res.status(400).json({ error: "รหัสผ่านยาวเกินไป" });
+  }
+  const user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  if (!user) return res.status(400).json({ error: "รหัสไม่ถูกต้องหรือหมดอายุ" });
+  const reset = await env.DB.prepare(
+    "SELECT * FROM password_resets WHERE user_id = ? AND used = 0 ORDER BY id DESC LIMIT 1"
+  )
+    .bind(user.id)
+    .first();
+  if (!reset || reset.expires_at <= new Date().toISOString()) {
+    return res.status(400).json({ error: "รหัสไม่ถูกต้องหรือหมดอายุ" });
+  }
+  const codeHash = await sha256(code);
+  if (!safeEqual(codeHash, reset.code_hash)) {
+    return res.status(400).json({ error: "รหัสไม่ถูกต้องหรือหมดอายุ" });
+  }
+  const { hash, salt } = await hashPassword(newPassword);
+  const now = new Date().toISOString();
+  await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?"
+    ).bind(hash, salt, now, user.id),
+    env.DB.prepare("UPDATE password_resets SET used = 1 WHERE id = ?").bind(reset.id),
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
+  ]);
+  res.json({ message: "ตั้งรหัสผ่านใหม่สำเร็จ กรุณาเข้าสู่ระบบ" });
+});
+
+// ---------- profile ----------
+
+app.get("/api/profile", async (req, res) => {
+  const auth = await requireAuth(req, res);
+  if (!auth) return;
+  res.json(publicUser(auth.user));
+});
+
+app.put("/api/profile", async (req, res) => {
+  const auth = await requireAuth(req, res);
+  if (!auth) return;
+  const displayName = clean(req.body?.display_name);
+  const bio = clean(req.body?.bio);
+  const school = clean(req.body?.school);
+  const grade = clean(req.body?.grade);
+  const avatar = clean(req.body?.avatar) || "🌸";
+  if (!displayName || displayName.length > 60) {
+    return res.status(400).json({ error: "ชื่อที่แสดงต้องมี 1-60 ตัวอักษร" });
+  }
+  if (bio.length > 300) return res.status(400).json({ error: "แนะนำตัวต้องไม่เกิน 300 ตัวอักษร" });
+  if (school.length > 100) return res.status(400).json({ error: "ชื่อโรงเรียนยาวเกินไป" });
+  if (grade.length > 40) return res.status(400).json({ error: "ระดับชั้นยาวเกินไป" });
+  if (avatar.length > 16) return res.status(400).json({ error: "อวาตาร์ยาวเกินไป" });
+  const now = new Date().toISOString();
+  const row = await env.DB.prepare(
+    `UPDATE users
+     SET display_name = ?, bio = ?, school = ?, grade = ?, avatar = ?, updated_at = ?
+     WHERE id = ? RETURNING *`
+  )
+    .bind(displayName, bio, school, grade, avatar, now, auth.user.id)
+    .first();
+  res.json(publicUser(row));
+});
+
+app.put("/api/profile/password", async (req, res) => {
+  const auth = await requireAuth(req, res);
+  if (!auth) return;
+  const currentPassword = typeof req.body?.current_password === "string" ? req.body.current_password : "";
+  const newPassword = typeof req.body?.new_password === "string" ? req.body.new_password : "";
+  if (newPassword.length < 8) {
+    return res.status(400).json({ error: "รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร" });
+  }
+  if (newPassword.length > 128) {
+    return res.status(400).json({ error: "รหัสผ่านยาวเกินไป" });
+  }
+  const currentHash = await hashPassword(currentPassword, auth.user.password_salt);
+  if (!safeEqual(currentHash.hash, auth.user.password_hash)) {
+    return res.status(400).json({ error: "รหัสผ่านปัจจุบันไม่ถูกต้อง" });
+  }
+  const next = await hashPassword(newPassword);
+  const now = new Date().toISOString();
+  await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?"
+    ).bind(next.hash, next.salt, now, auth.user.id),
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?")
+      .bind(auth.user.id, auth.tokenHash),
+  ]);
+  res.json({ message: "เปลี่ยนรหัสผ่านสำเร็จ" });
+});
+
+// ---------- protected app API ----------
+
+app.use("/api", async (req, res, next) => {
+  try {
+    const auth = await getAuth(req);
+    if (!auth) return res.status(401).json({ error: "กรุณาเข้าสู่ระบบก่อนใช้งาน" });
+    req.auth = auth;
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 
 // ---------- homeworks ----------
 

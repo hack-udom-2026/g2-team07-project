@@ -47,3 +47,41 @@ CREATE TABLE IF NOT EXISTS puzzle_results (
   stars TEXT NOT NULL DEFAULT '',
   at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS puzzle_pictures (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  categories TEXT NOT NULL DEFAULT '[]',
+  fact TEXT NOT NULL DEFAULT '',
+  svg TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  password_salt TEXT NOT NULL,
+  display_name TEXT NOT NULL DEFAULT '',
+  bio TEXT NOT NULL DEFAULT '',
+  school TEXT NOT NULL DEFAULT '',
+  grade TEXT NOT NULL DEFAULT '',
+  avatar TEXT NOT NULL DEFAULT '🌸',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  code_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);

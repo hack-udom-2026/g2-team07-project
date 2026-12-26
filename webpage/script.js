@@ -13,6 +13,195 @@ for (let i = 0; i < 70; i++) {
   starBox.appendChild(star);
 }
 
+// ---------- ฉากหลังปราสาทเจ้าหญิง สายรุ้ง และก้อนเมฆ ----------
+
+(function buildDreamCastle() {
+  const scene = document.createElement("div");
+  scene.className = "dream-castle";
+  scene.setAttribute("aria-hidden", "true");
+  scene.innerHTML = `<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" role="presentation">
+    <defs>
+      <linearGradient id="dcWall" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fffafd"/>
+        <stop offset="0.55" stop-color="#ffe6f4"/>
+        <stop offset="1" stop-color="#ffc9e4"/>
+      </linearGradient>
+      <linearGradient id="dcWallSoft" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff4fb"/>
+        <stop offset="1" stop-color="#f6c8e8"/>
+      </linearGradient>
+      <linearGradient id="dcRoof" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffc6e2"/>
+        <stop offset="0.6" stop-color="#f58fc1"/>
+        <stop offset="1" stop-color="#e36fa8"/>
+      </linearGradient>
+      <linearGradient id="dcRoofSoft" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#e6cfff"/>
+        <stop offset="1" stop-color="#c597ea"/>
+      </linearGradient>
+      <linearGradient id="dcGold" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff7d4"/>
+        <stop offset="1" stop-color="#ffd274"/>
+      </linearGradient>
+      <linearGradient id="dcWindow" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fffbe0"/>
+        <stop offset="1" stop-color="#ffd886"/>
+      </linearGradient>
+      <linearGradient id="dcCloud" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
+        <stop offset="1" stop-color="#ffe2f2" stop-opacity="0.72"/>
+      </linearGradient>
+      <linearGradient id="dcCloudBlue" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffffff" stop-opacity="0.92"/>
+        <stop offset="1" stop-color="#dfeeff" stop-opacity="0.66"/>
+      </linearGradient>
+      <radialGradient id="dcGlow">
+        <stop offset="0" stop-color="#fff6d8" stop-opacity="0.85"/>
+        <stop offset="1" stop-color="#fff6d8" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="dcHalo">
+        <stop offset="0" stop-color="#fff0fb" stop-opacity="0.9"/>
+        <stop offset="1" stop-color="#fff0fb" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+
+    <circle cx="720" cy="520" r="470" fill="url(#dcHalo)" opacity="0.55"/>
+    <circle cx="240" cy="150" r="170" fill="url(#dcGlow)" opacity="0.5"/>
+
+    <g class="castle-rainbow" fill="none" stroke-linecap="round">
+      <path d="M 110 720 A 610 610 0 0 1 1330 720" stroke="#ffffff" stroke-width="30" opacity="0.26"/>
+      <path d="M 130 720 A 590 590 0 0 1 1310 720" stroke="#ff9ec4" stroke-width="20" opacity="0.88"/>
+      <path d="M 150 720 A 570 570 0 0 1 1290 720" stroke="#ffc28f" stroke-width="20" opacity="0.86"/>
+      <path d="M 170 720 A 550 550 0 0 1 1270 720" stroke="#ffe89b" stroke-width="20" opacity="0.86"/>
+      <path d="M 190 720 A 530 530 0 0 1 1250 720" stroke="#a9efc4" stroke-width="20" opacity="0.85"/>
+      <path d="M 210 720 A 510 510 0 0 1 1230 720" stroke="#9ed9ff" stroke-width="20" opacity="0.86"/>
+      <path d="M 230 720 A 490 490 0 0 1 1210 720" stroke="#c3b1ff" stroke-width="20" opacity="0.86"/>
+      <path d="M 262 720 A 458 458 0 0 1 1178 720" stroke="#ffffff" stroke-width="5" opacity="0.32"/>
+    </g>
+
+    <g class="cloud-top-a">
+      <g transform="translate(215 250)">
+        <ellipse cx="0" cy="0" rx="105" ry="32" fill="url(#dcCloud)" opacity="0.8"/>
+        <ellipse cx="-58" cy="10" rx="58" ry="23" fill="url(#dcCloud)" opacity="0.78"/>
+        <ellipse cx="60" cy="12" rx="64" ry="24" fill="url(#dcCloudBlue)" opacity="0.72"/>
+      </g>
+    </g>
+    <g class="cloud-top-b">
+      <g transform="translate(1215 232)">
+        <ellipse cx="0" cy="0" rx="112" ry="34" fill="url(#dcCloud)" opacity="0.8"/>
+        <ellipse cx="-62" cy="12" rx="60" ry="24" fill="url(#dcCloudBlue)" opacity="0.74"/>
+        <ellipse cx="64" cy="10" rx="56" ry="22" fill="url(#dcCloud)" opacity="0.78"/>
+      </g>
+    </g>
+    <g class="cloud-top-c">
+      <g transform="translate(720 112)">
+        <ellipse cx="0" cy="0" rx="90" ry="24" fill="url(#dcCloudBlue)" opacity="0.55"/>
+        <ellipse cx="-48" cy="8" rx="42" ry="17" fill="url(#dcCloud)" opacity="0.5"/>
+        <ellipse cx="52" cy="9" rx="46" ry="18" fill="url(#dcCloudBlue)" opacity="0.5"/>
+      </g>
+    </g>
+
+    <g class="castle">
+      <g>
+        <rect x="494" y="566" width="72" height="224" rx="20" fill="url(#dcWallSoft)"/>
+        <path d="M 480 578 Q 510 548 530 468 Q 550 548 580 578 Z" fill="url(#dcRoofSoft)"/>
+        <circle cx="530" cy="460" r="8" fill="url(#dcGold)"/>
+        <rect x="520" y="612" width="20" height="34" rx="10" fill="url(#dcWindow)"/>
+        <circle cx="530" cy="622" r="22" fill="url(#dcGlow)" opacity="0.55"/>
+
+        <rect x="874" y="566" width="72" height="224" rx="20" fill="url(#dcWallSoft)"/>
+        <path d="M 860 578 Q 890 548 910 468 Q 930 548 960 578 Z" fill="url(#dcRoofSoft)"/>
+        <circle cx="910" cy="460" r="8" fill="url(#dcGold)"/>
+        <rect x="900" y="612" width="20" height="34" rx="10" fill="url(#dcWindow)"/>
+        <circle cx="910" cy="622" r="22" fill="url(#dcGlow)" opacity="0.55"/>
+
+        <rect x="566" y="500" width="86" height="286" rx="22" fill="url(#dcWall)"/>
+        <path d="M 550 514 Q 592 480 609 398 Q 626 480 668 514 Z" fill="url(#dcRoof)"/>
+        <circle cx="609" cy="390" r="9" fill="url(#dcGold)"/>
+        <rect x="594" y="600" width="30" height="46" rx="15" fill="url(#dcWindow)"/>
+        <circle cx="609" cy="612" r="28" fill="url(#dcGlow)" opacity="0.5"/>
+        <rect x="578" y="736" width="22" height="32" rx="11" fill="#ffb6d6" opacity="0.8"/>
+
+        <rect x="788" y="500" width="86" height="286" rx="22" fill="url(#dcWall)"/>
+        <path d="M 772 514 Q 814 480 831 398 Q 848 480 890 514 Z" fill="url(#dcRoof)"/>
+        <circle cx="831" cy="390" r="9" fill="url(#dcGold)"/>
+        <rect x="816" y="600" width="30" height="46" rx="15" fill="url(#dcWindow)"/>
+        <circle cx="831" cy="612" r="28" fill="url(#dcGlow)" opacity="0.5"/>
+        <rect x="840" y="736" width="22" height="32" rx="11" fill="#ffb6d6" opacity="0.8"/>
+
+        <rect x="630" y="512" width="180" height="272" rx="26" fill="url(#dcWall)"/>
+        <path d="M 626 520 Q 720 500 814 520 L 814 536 Q 720 516 626 536 Z" fill="url(#dcGold)" opacity="0.72"/>
+
+        <rect x="668" y="388" width="104" height="182" rx="24" fill="url(#dcWall)"/>
+        <path d="M 650 402 Q 688 368 720 282 Q 752 368 790 402 Z" fill="url(#dcRoof)"/>
+        <path d="M 650 402 Q 720 376 790 402 L 786 414 Q 720 390 654 414 Z" fill="url(#dcGold)" opacity="0.8"/>
+        <circle cx="720" cy="274" r="11" fill="url(#dcGold)"/>
+        <path d="M 720 270 Q 746 264 758 280 Q 740 286 720 284 Z" fill="#ff9ec4"/>
+        <circle cx="720" cy="348" r="42" fill="url(#dcHalo)" opacity="0.5"/>
+
+        <rect x="698" y="438" width="44" height="64" rx="22" fill="url(#dcWindow)"/>
+        <path d="M 720 440 V 500 M 700 464 H 740" stroke="#fff6dd" stroke-width="4" opacity="0.7"/>
+
+        <rect x="692" y="572" width="56" height="72" rx="28" fill="url(#dcWindow)"/>
+        <path d="M 720 574 V 642 M 694 604 H 746" stroke="#fff6dd" stroke-width="4" opacity="0.65"/>
+        <circle cx="720" cy="606" r="48" fill="url(#dcGlow)" opacity="0.48"/>
+
+        <path d="M 686 784 L 686 740 Q 686 708 720 704 Q 754 708 754 740 L 754 784 Z" fill="#ffd3eb"/>
+        <path d="M 686 784 L 686 740 Q 686 708 720 704 Q 754 708 754 740 L 754 784" fill="none" stroke="url(#dcGold)" stroke-width="6" stroke-linecap="round"/>
+        <path d="M 720 744 C 712 736 704 742 706 750 C 708 758 720 766 720 766 C 720 766 732 758 734 750 C 736 742 728 736 720 744 Z" fill="url(#dcGold)" opacity="0.85"/>
+
+        <circle cx="646" cy="576" r="16" fill="url(#dcWindow)" opacity="0.9"/>
+        <circle cx="794" cy="576" r="16" fill="url(#dcWindow)" opacity="0.9"/>
+        <circle cx="646" cy="576" r="28" fill="url(#dcGlow)" opacity="0.4"/>
+        <circle cx="794" cy="576" r="28" fill="url(#dcGlow)" opacity="0.4"/>
+      </g>
+    </g>
+
+    <g class="cloud-bank">
+      <g transform="translate(720 812)">
+        <ellipse cx="-440" cy="8" rx="195" ry="55" fill="url(#dcCloud)" opacity="0.9"/>
+        <ellipse cx="-235" cy="26" rx="180" ry="54" fill="url(#dcCloudBlue)" opacity="0.82"/>
+        <ellipse cx="-40" cy="10" rx="210" ry="62" fill="url(#dcCloud)" opacity="0.92"/>
+        <ellipse cx="160" cy="26" rx="185" ry="56" fill="url(#dcCloudBlue)" opacity="0.84"/>
+        <ellipse cx="370" cy="12" rx="190" ry="54" fill="url(#dcCloud)" opacity="0.9"/>
+        <ellipse cx="-330" cy="48" rx="230" ry="46" fill="url(#dcCloud)" opacity="0.8"/>
+        <ellipse cx="310" cy="46" rx="240" ry="48" fill="url(#dcCloudBlue)" opacity="0.76"/>
+        <ellipse cx="0" cy="58" rx="420" ry="56" fill="#fff4fb" opacity="0.72"/>
+      </g>
+    </g>
+    <g class="cloud-a">
+      <g transform="translate(175 688)">
+        <ellipse cx="0" cy="0" rx="128" ry="42" fill="url(#dcCloud)" opacity="0.92"/>
+        <ellipse cx="-76" cy="14" rx="68" ry="27" fill="url(#dcCloud)" opacity="0.86"/>
+        <ellipse cx="78" cy="15" rx="72" ry="28" fill="url(#dcCloudBlue)" opacity="0.8"/>
+        <ellipse cx="0" cy="24" rx="150" ry="34" fill="url(#dcCloud)" opacity="0.8"/>
+      </g>
+    </g>
+    <g class="cloud-b">
+      <g transform="translate(1265 676)">
+        <ellipse cx="0" cy="0" rx="132" ry="43" fill="url(#dcCloud)" opacity="0.92"/>
+        <ellipse cx="-80" cy="15" rx="70" ry="28" fill="url(#dcCloudBlue)" opacity="0.82"/>
+        <ellipse cx="76" cy="13" rx="66" ry="26" fill="url(#dcCloud)" opacity="0.86"/>
+        <ellipse cx="0" cy="24" rx="155" ry="35" fill="url(#dcCloud)" opacity="0.8"/>
+      </g>
+    </g>
+
+    <g class="castle-sparkles" fill="#fff7d8">
+      <path d="M0 -12 Q 2.5 -2.5 12 0 Q 2.5 2.5 0 12 Q -2.5 2.5 -12 0 Q -2.5 -2.5 0 -12 Z" transform="translate(360 280)"/>
+      <path d="M0 -10 Q 2 -2 10 0 Q 2 2 0 10 Q -2 2 -10 0 Q -2 -2 0 -10 Z" transform="translate(520 200)" fill="#ffd6ec"/>
+      <path d="M0 -11 Q 2.3 -2.3 11 0 Q 2.3 2.3 0 11 Q -2.3 2.3 -11 0 Q -2.3 -2.3 0 -11 Z" transform="translate(930 190)"/>
+      <path d="M0 -10 Q 2 -2 10 0 Q 2 2 0 10 Q -2 2 -10 0 Q -2 -2 0 -10 Z" transform="translate(1110 320)" fill="#ffd6ec"/>
+      <path d="M0 -9 Q 1.8 -1.8 9 0 Q 1.8 1.8 0 9 Q -1.8 1.8 -9 0 Q -1.8 -1.8 0 -9 Z" transform="translate(250 500)"/>
+      <path d="M0 -9 Q 1.8 -1.8 9 0 Q 1.8 1.8 0 9 Q -1.8 1.8 -9 0 Q -1.8 -1.8 0 -9 Z" transform="translate(1210 500)" fill="#ffe1f2"/>
+      <path d="M0 -10 Q 2 -2 10 0 Q 2 2 0 10 Q -2 2 -10 0 Q -2 -2 0 -10 Z" transform="translate(650 180)"/>
+      <path d="M0 -8 Q 1.6 -1.6 8 0 Q 1.6 1.6 0 8 Q -1.6 1.6 -8 0 Q -1.6 -1.6 0 -8 Z" transform="translate(800 150)" fill="#ffd6ec"/>
+      <path d="M0 -9 Q 1.8 -1.8 9 0 Q 1.8 1.8 0 9 Q -1.8 1.8 -9 0 Q -1.8 -1.8 0 -9 Z" transform="translate(420 610)"/>
+      <path d="M0 -10 Q 2 -2 10 0 Q 2 2 0 10 Q -2 2 -10 0 Q -2 -2 0 -10 Z" transform="translate(1030 610)" fill="#d9ecff"/>
+    </g>
+  </svg>`;
+  document.body.prepend(scene);
+})();
+
 function daysLeft(dateStr) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -43,9 +232,259 @@ async function api(url, options = {}) {
     init.body = JSON.stringify(init.body);
   }
   const response = await fetch(url, init);
-  if (!response.ok) throw new Error("API error " + response.status);
+  if (!response.ok) {
+    let message = "API error " + response.status;
+    try {
+      const data = await response.clone().json();
+      if (data?.error) message = data.error;
+    } catch {
+      // ใช้ข้อความเริ่มต้นด้านบน
+    }
+    throw new Error(message);
+  }
   if (response.status === 204) return null;
   return response.json();
+}
+
+// ---------- บัญชีผู้ใช้: เข้าสู่ระบบ สมัครสมาชิก โปรไฟล์ ----------
+
+function showAuthMessage(element, text, type) {
+  if (!element) return;
+  element.textContent = text;
+  element.className = "auth-message" + (type ? " " + type : "");
+}
+
+const isLoginPage = !!document.getElementById("login-form");
+if (document.getElementById("auth-nav")) {
+  const authNav = document.getElementById("auth-nav");
+  api("/api/auth/me")
+    .then((user) => {
+      if (isLoginPage) {
+        authNav.href = "home.html";
+        authNav.textContent = "เข้าสู่หน้าเว็บ";
+        showAuthMessage(
+          document.getElementById("auth-message"),
+          "คุณเข้าสู่ระบบอยู่แล้ว กดปุ่มด้านบนหรือกรอกข้อมูลเพื่อเข้าสู่ระบบอีกครั้งได้เลย",
+          "info"
+        );
+        return;
+      }
+      document.body.classList.add("authed");
+      authNav.href = "profile.html";
+      authNav.textContent = document.body.classList.contains("page-profile")
+        ? "โปรไฟล์"
+        : "สวัสดี " + user.display_name;
+    })
+    .catch(() => {
+      if (isLoginPage) {
+        authNav.href = "index.html";
+        authNav.textContent = "เข้าสู่ระบบ";
+        return;
+      }
+      window.location.replace("index.html");
+    });
+}
+
+if (document.getElementById("login-form")) {
+  const tabs = document.querySelectorAll("[data-auth-tab]");
+  const loginForm = document.getElementById("login-form");
+  const registerForm = document.getElementById("register-form");
+  const forgotPanel = document.getElementById("forgot-panel");
+  const forgotForm = document.getElementById("forgot-form");
+  const resetForm = document.getElementById("reset-form");
+  const message = document.getElementById("auth-message");
+  let resetEmail = "";
+
+  function showAuthTab(name) {
+    tabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.authTab === name));
+    loginForm.hidden = name !== "login";
+    registerForm.hidden = name !== "register";
+    forgotPanel.hidden = name !== "forgot";
+    if (name === "forgot") {
+      forgotForm.hidden = false;
+      resetForm.hidden = true;
+    }
+    showAuthMessage(message, "", "");
+  }
+
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => showAuthTab(tab.dataset.authTab));
+  });
+
+  loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const email = document.getElementById("login-email").value.trim();
+    const password = document.getElementById("login-password").value;
+    try {
+      await api("/api/auth/login", { method: "POST", body: { email, password } });
+      window.location.href = "home.html";
+    } catch (error) {
+      showAuthMessage(message, error.message || "เข้าสู่ระบบไม่สำเร็จ", "error");
+    }
+  });
+
+  registerForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const display_name = document.getElementById("register-name").value.trim();
+    const email = document.getElementById("register-email").value.trim();
+    const password = document.getElementById("register-password").value;
+    const confirm = document.getElementById("register-confirm").value;
+    if (password !== confirm) {
+      showAuthMessage(message, "รหัสผ่านทั้งสองช่องไม่ตรงกัน", "error");
+      return;
+    }
+    try {
+      await api("/api/auth/register", {
+        method: "POST",
+        body: { display_name, email, password },
+      });
+      window.location.href = "home.html";
+    } catch (error) {
+      showAuthMessage(message, error.message || "สมัครสมาชิกไม่สำเร็จ", "error");
+    }
+  });
+
+  forgotForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const email = document.getElementById("forgot-email").value.trim();
+    try {
+      const result = await api("/api/auth/forgot-password", {
+        method: "POST",
+        body: { email },
+      });
+      resetEmail = email;
+      if (result.resetCode) {
+        resetForm.hidden = false;
+        document.getElementById("reset-code").value = result.resetCode;
+        showAuthMessage(
+          message,
+          "รหัสตั้งรหัสผ่านใหม่: " + result.resetCode + " (หมดอายุใน 15 นาที) กรุณาจดรหัสไว้",
+          "success"
+        );
+      } else {
+        showAuthMessage(message, result.message, "info");
+      }
+    } catch (error) {
+      showAuthMessage(message, error.message || "ขอรหัสไม่สำเร็จ", "error");
+    }
+  });
+
+  resetForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const code = document.getElementById("reset-code").value.trim();
+    const new_password = document.getElementById("reset-password").value;
+    const confirm = document.getElementById("reset-confirm").value;
+    if (new_password !== confirm) {
+      showAuthMessage(message, "รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน", "error");
+      return;
+    }
+    try {
+      const result = await api("/api/auth/reset-password", {
+        method: "POST",
+        body: { email: resetEmail, code, new_password },
+      });
+      resetForm.reset();
+      resetForm.hidden = true;
+      forgotForm.reset();
+      showAuthTab("login");
+      showAuthMessage(message, result.message || "ตั้งรหัสผ่านใหม่สำเร็จ กรุณาเข้าสู่ระบบ", "success");
+    } catch (error) {
+      showAuthMessage(message, error.message || "ตั้งรหัสผ่านใหม่ไม่สำเร็จ", "error");
+    }
+  });
+}
+
+if (document.getElementById("profile-form")) {
+  const message = document.getElementById("profile-message");
+  const profileForm = document.getElementById("profile-form");
+  const passwordForm = document.getElementById("password-form");
+  const avatarInput = document.getElementById("profile-avatar-input");
+  const logoutButton = document.getElementById("logout-button");
+
+  function fillProfile(user) {
+    document.getElementById("profile-avatar").textContent = user.avatar || "🌸";
+    document.getElementById("profile-display-name").textContent = user.display_name;
+    document.getElementById("profile-email").textContent = user.email;
+    document.getElementById("profile-bio").textContent = user.bio || "ยังไม่มีคำแนะนำตัว";
+    document.getElementById("profile-school").textContent = user.school || "-";
+    document.getElementById("profile-grade").textContent = user.grade || "-";
+    document.getElementById("profile-name-input").value = user.display_name || "";
+    document.getElementById("profile-school-input").value = user.school || "";
+    document.getElementById("profile-grade-input").value = user.grade || "";
+    document.getElementById("profile-bio-input").value = user.bio || "";
+    avatarInput.value = user.avatar || "🌸";
+    const joined = new Date(user.created_at);
+    document.getElementById("profile-joined").textContent = Number.isNaN(joined.getTime())
+      ? ""
+      : "เป็นสมาชิกเมื่อ " + joined.toLocaleDateString("th-TH", {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        });
+  }
+
+  document.querySelectorAll("[data-avatar]").forEach((button) => {
+    button.addEventListener("click", () => {
+      avatarInput.value = button.dataset.avatar;
+      document.getElementById("profile-avatar").textContent = button.dataset.avatar;
+    });
+  });
+
+  profileForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const updated = await api("/api/profile", {
+        method: "PUT",
+        body: {
+          display_name: document.getElementById("profile-name-input").value.trim(),
+          school: document.getElementById("profile-school-input").value.trim(),
+          grade: document.getElementById("profile-grade-input").value.trim(),
+          bio: document.getElementById("profile-bio-input").value.trim(),
+          avatar: avatarInput.value.trim(),
+        },
+      });
+      fillProfile(updated);
+      showAuthMessage(message, "บันทึกข้อมูลผู้ใช้เรียบร้อยแล้ว", "success");
+    } catch (error) {
+      showAuthMessage(message, error.message || "บันทึกข้อมูลไม่สำเร็จ", "error");
+    }
+  });
+
+  passwordForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const current_password = document.getElementById("current-password").value;
+    const new_password = document.getElementById("new-password").value;
+    const confirm = document.getElementById("confirm-new-password").value;
+    if (new_password !== confirm) {
+      showAuthMessage(message, "รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน", "error");
+      return;
+    }
+    try {
+      const result = await api("/api/profile/password", {
+        method: "PUT",
+        body: { current_password, new_password },
+      });
+      passwordForm.reset();
+      showAuthMessage(message, result.message || "เปลี่ยนรหัสผ่านสำเร็จ", "success");
+    } catch (error) {
+      showAuthMessage(message, error.message || "เปลี่ยนรหัสผ่านไม่สำเร็จ", "error");
+    }
+  });
+
+  logoutButton.addEventListener("click", async () => {
+    try {
+      await api("/api/auth/logout", { method: "POST" });
+    } catch {
+      // ออกจากหน้าโปรไฟล์เสมอแม้เซิร์ฟเวอร์ตอบช้า
+    }
+    window.location.href = "index.html";
+  });
+
+  api("/api/profile")
+    .then(fillProfile)
+    .catch(() => {
+      window.location.href = "index.html";
+    });
 }
 
 // ---------- หน้า ตาราง & การบ้าน ----------
@@ -729,7 +1168,7 @@ if (document.getElementById("puzzle-board")) {
   const puzzlePictures = [
     {
       name: "ระบบสุริยะ",
-      categories: ["วิทยาศาสตร์", "ธรรมชาติ", "อวกาศ"],
+      categories: ["อวกาศ"],
       fact: "โลกของเราเป็นดาวเคราะห์ดวงที่ 3 นับจากดวงอาทิตย์ และใช้เวลาประมาณ 365 วันโคจรรอบดวงอาทิตย์ 1 รอบ",
       svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="ระบบสุริยะการ์ตูนน่ารัก มีดวงอาทิตย์และดาวเคราะห์">
         <defs>
@@ -823,7 +1262,7 @@ if (document.getElementById("puzzle-board")) {
     },
     {
       name: "วัฏจักรน้ำ",
-      categories: ["วิทยาศาสตร์", "ธรรมชาติ", "โลก"],
+      categories: ["โลก"],
       fact: "น้ำในทะเลระเหยขึ้นไปเป็นเมฆ ตกลงมาเป็นฝน แล้วไหลกลับสู่ทะเล วนแบบนี้ต่อเนื่องไม่มีวันหมด",
       svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="วัฏจักรน้ำการ์ตูนน่ารัก ทะเล เมฆ ฝน และน้ำไหลกลับสู่ทะเล">
         <defs>
@@ -915,7 +1354,7 @@ if (document.getElementById("puzzle-board")) {
     },
     {
       name: "ส่วนประกอบของดอกไม้",
-      categories: ["ธรรมชาติ", "พืช"],
+      categories: ["พืช"],
       fact: "รากดูดน้ำและแร่ธาตุจากดิน ลำต้นส่งน้ำขึ้นไปเลี้ยงใบและดอก ส่วนใบทำแสงแดดเป็นอาหารได้เอง",
       svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="ส่วนประกอบของดอกไม้การ์ตูนน่ารัก ดอก ใบ ลำต้น ราก และดิน">
         <defs>
@@ -1000,7 +1439,7 @@ if (document.getElementById("puzzle-board")) {
     },
     {
       name: "สีรุ้งเจ็ดสี",
-      categories: ["วิทยาศาสตร์", "ธรรมชาติ", "แสงสี"],
+      categories: ["แสงสี"],
       fact: "สีรุ้งเกิดเมื่อแสงแดดผ่านหยดน้ำในอากาศแล้วแยกออกเป็น 7 สี คือ แดง ส้ม เหลือง เขียว ฟ้า น้ำเงิน ม่วง",
       svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="สีรุ้งเจ็ดสีการ์ตูนน่ารัก แดง ส้ม เหลือง เขียว ฟ้า น้ำเงิน ม่วง">
         <defs>
@@ -1074,7 +1513,7 @@ if (document.getElementById("puzzle-board")) {
     },
     {
       name: "วงจรชีวิตผีเสื้อ",
-      categories: ["ธรรมชาติ", "สัตว์"],
+      categories: ["สัตว์ต่างๆ"],
       fact: "ผีเสื้อเริ่มจากไข่ ฟักออกมาเป็นหนอนกินใบไม้จนโต แล้วเข้าดักแด้ ก่อนกลายเป็นผีเสื้อเต็มวัยและออกวางไข่ต่อ วนแบบนี้เรื่อยไป",
       svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="วงจรชีวิตผีเสื้อการ์ตูนน่ารัก ไข่ หนอน ดักแด้ ผีเสื้อ">
         <defs>
@@ -1181,7 +1620,7 @@ if (document.getElementById("puzzle-board")) {
     },
     {
       name: "สามสถานะของน้ำ",
-      categories: ["วิทยาศาสตร์", "ธรรมชาติ", "โลก"],
+      categories: ["วิทยาศาสตร์"],
       fact: "น้ำมี 3 สถานะ คือ ของแข็ง (น้ำแข็ง) ของเหลว (น้ำ) และแก๊ส (ไอน้ำ) อุ่นขึ้นน้ำจะหลอมเหลวและระเหยเป็นไอ เย็นลงไอน้ำจะกลั่นตัวและแข็งตัวเป็นน้ำแข็งได้",
       svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="สามสถานะของน้ำการ์ตูนน่ารัก น้ำแข็ง น้ำ และไอน้ำ">
         <defs>
@@ -1292,6 +1731,378 @@ if (document.getElementById("puzzle-board")) {
           <text x="298" y="207" font-size="8" fill="#5a7d99">แก๊ส</text>
         </g>
         <text x="180" y="232" font-family="Mali, sans-serif" font-size="8" fill="#5a7d99" text-anchor="middle">ความร้อนและความเย็นทำให้น้ำเปลี่ยนสถานะได้</text>
+      </svg>`,
+    },
+    {
+      name: "กิจวัตรประจำวัน",
+      categories: ["กิจวัตรประจำวัน"],
+      fact: "ตื่นนอนแต่เช้า แปรงฟัน รับประทานอาหารเช้า ไปเรียน อ่านหนังสือ และนอนให้ตรงเวลา ช่วยให้ร่างกายสดชื่นและมีสมาธิดี",
+      svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="กิจวัตรประจำวันการ์ตูนน่ารัก ตื่นเช้า แปรงฟัน อ่านหนังสือ นอนหลับ">
+        <defs>
+          <linearGradient id="drBg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#fff0e1"/>
+            <stop offset="1" stop-color="#eae4ff"/>
+          </linearGradient>
+          <linearGradient id="drClock" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffffff"/>
+            <stop offset="1" stop-color="#e4f1ff"/>
+          </linearGradient>
+        </defs>
+        <rect width="360" height="240" fill="url(#drBg)"/>
+        <g fill="#ffe066">
+          <path d="M22 42 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5 z"/>
+          <path d="M332 34 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5 z"/>
+          <path d="M180 196 l1.2 3.5 3.5 1.2 -3.5 1.2 -1.2 3.5 -1.2 -3.5 -3.5 -1.2 3.5 -1.2 z"/>
+        </g>
+        <rect x="104" y="10" width="152" height="24" rx="12" fill="#ffffff" opacity="0.88"/>
+        <text x="180" y="26" font-family="Mali, sans-serif" font-size="12" font-weight="700" fill="#6b4c8a" text-anchor="middle">กิจวัตรประจำวัน</text>
+        <circle cx="62" cy="112" r="34" fill="#c9f2dd" stroke="#ffffff" stroke-width="3"/>
+        <g>
+          <circle cx="44" cy="86" r="7" fill="#ffb3c9" stroke="#d98aa4" stroke-width="1.5"/>
+          <circle cx="80" cy="86" r="7" fill="#ffb3c9" stroke="#d98aa4" stroke-width="1.5"/>
+          <line x1="48" y1="148" x2="42" y2="156" stroke="#7fb8a4" stroke-width="4" stroke-linecap="round"/>
+          <line x1="76" y1="148" x2="82" y2="156" stroke="#7fb8a4" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="62" cy="112" r="21" fill="url(#drClock)" stroke="#7fb8a4" stroke-width="2.5"/>
+          <line x1="62" y1="112" x2="62" y2="99" stroke="#4a6b63" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="62" y1="112" x2="72" y2="117" stroke="#4a6b63" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="55" cy="118" r="1.6" fill="#4a6b63"/><circle cx="69" cy="118" r="1.6" fill="#4a6b63"/>
+          <path d="M58 122 Q62 125 66 122" fill="none" stroke="#4a6b63" stroke-width="1.3" stroke-linecap="round"/>
+        </g>
+        <circle cx="146" cy="112" r="34" fill="#ffd6e8" stroke="#ffffff" stroke-width="3"/>
+        <g transform="rotate(-16 146 112)">
+          <rect x="138" y="90" width="16" height="14" rx="5" fill="#ffffff" stroke="#f08db5" stroke-width="1.5"/>
+          <rect x="141" y="101" width="10" height="44" rx="5" fill="#ffffff" stroke="#f08db5" stroke-width="1.5"/>
+          <line x1="141" y1="95" x2="151" y2="95" stroke="#8fd0ff" stroke-width="2"/>
+          <line x1="141" y1="99" x2="151" y2="99" stroke="#8fd0ff" stroke-width="2"/>
+          <circle cx="146" cy="128" r="1.5" fill="#b5658a"/>
+          <path d="M143 132 Q146 135 149 132" fill="none" stroke="#b5658a" stroke-width="1.2" stroke-linecap="round"/>
+        </g>
+        <circle cx="230" cy="112" r="34" fill="#fff0b8" stroke="#ffffff" stroke-width="3"/>
+        <g>
+          <path d="M212 100 Q222 93 230 100 L230 130 Q222 123 212 130 Z" fill="#ffffff" stroke="#d9a441" stroke-width="1.5"/>
+          <path d="M230 100 Q238 93 248 100 L248 130 Q238 123 230 130 Z" fill="#fffdf5" stroke="#d9a441" stroke-width="1.5"/>
+          <line x1="230" y1="100" x2="230" y2="130" stroke="#d9a441" stroke-width="1.5"/>
+          <circle cx="222" cy="111" r="1.6" fill="#7a5a1e"/><circle cx="238" cy="111" r="1.6" fill="#7a5a1e"/>
+          <path d="M226 116 Q230 119 234 116" fill="none" stroke="#7a5a1e" stroke-width="1.3" stroke-linecap="round"/>
+          <line x1="216" y1="106" x2="224" y2="106" stroke="#f0c9a8" stroke-width="1.2"/>
+          <line x1="236" y1="106" x2="244" y2="106" stroke="#f0c9a8" stroke-width="1.2"/>
+        </g>
+        <circle cx="314" cy="112" r="34" fill="#dcd4ff" stroke="#ffffff" stroke-width="3"/>
+        <g>
+          <circle cx="314" cy="112" r="21" fill="#ffe066"/>
+          <circle cx="324" cy="102" r="17" fill="#dcd4ff"/>
+          <path d="M302 111 Q306 114 310 111" fill="none" stroke="#7a6b3a" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M304 120 Q309 124 314 120" fill="none" stroke="#7a6b3a" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M332 92 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5 z" fill="#ffffff"/>
+        </g>
+        <g font-family="Mali, sans-serif" font-size="8.5" font-weight="700" fill="#6b4c8a" text-anchor="middle">
+          <rect x="32" y="158" width="60" height="18" rx="9" fill="#ffffff" opacity="0.92" stroke="#bfe8d5" stroke-width="1"/>
+          <text x="62" y="171">ตื่นเช้า</text>
+          <rect x="110" y="158" width="72" height="18" rx="9" fill="#ffffff" opacity="0.92" stroke="#ffc7df" stroke-width="1"/>
+          <text x="146" y="171">แปรงฟัน</text>
+          <rect x="193" y="158" width="74" height="18" rx="9" fill="#ffffff" opacity="0.92" stroke="#f5df9a" stroke-width="1"/>
+          <text x="230" y="171">อ่านหนังสือ</text>
+          <rect x="280" y="158" width="68" height="18" rx="9" fill="#ffffff" opacity="0.92" stroke="#cfc4ff" stroke-width="1"/>
+          <text x="314" y="171">นอนหลับ</text>
+        </g>
+        <text x="180" y="218" font-family="Mali, sans-serif" font-size="8.5" fill="#7a6b93" text-anchor="middle">ทำทุกวันให้เป็นนิสัย สุขภาพดีและมีสมาธิ</text>
+      </svg>`,
+    },
+    {
+      name: "อาหาร",
+      categories: ["อาหาร"],
+      fact: "อาหารหลัก 5 หมู่ช่วยให้ร่างกายแข็งแรง ควรกินผักผลไม้ เลือกอาหารที่สะอาด และดื่มน้ำสะอาดให้เพียงพอ",
+      svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="อาหารการ์ตูนน่ารัก ข้าวปั้น ราเมน และชานมไข่มุก">
+        <defs>
+          <linearGradient id="fdBg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#fff7db"/>
+            <stop offset="1" stop-color="#ffeef4"/>
+          </linearGradient>
+          <linearGradient id="fdBowl" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffb3b3"/>
+            <stop offset="1" stop-color="#ff7f7f"/>
+          </linearGradient>
+        </defs>
+        <rect width="360" height="240" fill="url(#fdBg)"/>
+        <ellipse cx="180" cy="206" rx="156" ry="24" fill="#ffffff" opacity="0.55"/>
+        <g fill="#ffe066">
+          <path d="M26 38 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5 z"/>
+          <path d="M332 58 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5 z"/>
+        </g>
+        <rect x="112" y="10" width="136" height="24" rx="12" fill="#ffffff" opacity="0.88"/>
+        <text x="180" y="26" font-family="Mali, sans-serif" font-size="12" font-weight="700" fill="#a05a2c" text-anchor="middle">อาหารน่าอร่อย</text>
+        <g>
+          <path d="M82 104 Q88 98 94 104 L122 158 Q126 168 114 168 L50 168 Q38 168 42 158 Z" fill="#ffffff" stroke="#e6d5c3" stroke-width="2"/>
+          <path d="M68 142 Q82 137 96 142 L96 164 Q96 168 92 168 L56 168 Q52 168 52 164 Z" fill="#4b5b4a"/>
+          <circle cx="74" cy="131" r="2.4" fill="#5a4a3a"/><circle cx="90" cy="131" r="2.4" fill="#5a4a3a"/>
+          <ellipse cx="67" cy="138" rx="3.2" ry="2" fill="#ffb0c8" opacity="0.8"/>
+          <ellipse cx="97" cy="138" rx="3.2" ry="2" fill="#ffb0c8" opacity="0.8"/>
+          <path d="M77 138 Q82 143 87 138" fill="none" stroke="#5a4a3a" stroke-width="1.5" stroke-linecap="round"/>
+        </g>
+        <g>
+          <path d="M172 126 Q170 112 182 112 Q186 100 198 104 Q210 102 214 114 Q226 116 222 126 Z" fill="#fff0e0" stroke="#ff8a8a" stroke-width="2"/>
+          <g fill="#ffd166">
+            <path d="M184 126 Q180 136 188 138 Q194 140 194 130" fill="none" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+            <path d="M198 126 Q194 136 202 138 Q208 140 208 130" fill="none" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <ellipse cx="212" cy="122" rx="10" ry="7" fill="#ffffff" stroke="#f0d7c0" stroke-width="1"/>
+          <circle cx="212" cy="122" r="4" fill="#ffc23d"/>
+          <path d="M160 132 Q205 152 250 132 Q246 184 205 186 Q164 184 160 132 Z" fill="url(#fdBowl)" stroke="#f26f6f" stroke-width="1.5"/>
+          <ellipse cx="205" cy="132" rx="45" ry="9" fill="#fff3e6" stroke="#f26f6f" stroke-width="1.5"/>
+          <circle cx="191" cy="158" r="2.6" fill="#7a3333"/><circle cx="215" cy="158" r="2.6" fill="#7a3333"/>
+          <ellipse cx="185" cy="165" rx="3.5" ry="2" fill="#ffc2d4" opacity="0.8"/>
+          <ellipse cx="221" cy="165" rx="3.5" ry="2" fill="#ffc2d4" opacity="0.8"/>
+          <path d="M196 164 Q203 170 210 164" fill="none" stroke="#7a3333" stroke-width="2" stroke-linecap="round"/>
+          <g fill="none" stroke="#d9c7ff" stroke-width="2.4" stroke-linecap="round">
+            <path d="M184 98 Q180 90 185 84 Q190 78 186 70"/>
+            <path d="M204 98 Q200 90 205 84 Q210 78 206 70"/>
+          </g>
+          <line x1="224" y1="106" x2="266" y2="82" stroke="#b07a45" stroke-width="4" stroke-linecap="round"/>
+          <line x1="232" y1="110" x2="274" y2="88" stroke="#c98f57" stroke-width="4" stroke-linecap="round"/>
+        </g>
+        <g>
+          <path d="M292 114 L334 114 L326 178 Q320 186 313 186 Q306 186 300 178 Z" fill="#f8dcc8" stroke="#cf9d7d" stroke-width="1.5"/>
+          <path d="M296 130 L330 130 L325 170 Q319 178 313 178 Q307 178 301 170 Z" fill="#f0c19a" opacity="0.8"/>
+          <ellipse cx="313" cy="114" rx="22" ry="6" fill="#fff5eb" stroke="#cf9d7d" stroke-width="1.5"/>
+          <line x1="318" y1="92" x2="309" y2="116" stroke="#ff8fb0" stroke-width="5" stroke-linecap="round"/>
+          <g fill="#6b4a3a">
+            <circle cx="302" cy="168" r="4"/><circle cx="313" cy="172" r="4"/><circle cx="323" cy="166" r="4"/>
+          </g>
+          <circle cx="306" cy="146" r="2" fill="#6b4a3a"/><circle cx="320" cy="146" r="2" fill="#6b4a3a"/>
+          <path d="M309 152 Q313 156 317 152" fill="none" stroke="#6b4a3a" stroke-width="1.5" stroke-linecap="round"/>
+        </g>
+        <g fill="#ff9ec4">
+          <path d="M140 186 q-6 -8 0 -12 q6 4 0 12"/>
+          <circle cx="152" cy="196" r="2.5"/>
+        </g>
+        <text x="180" y="232" font-family="Mali, sans-serif" font-size="8" fill="#a06a4a" text-anchor="middle">กินครบ 5 หมู่ ดื่มน้ำสะอาดให้เพียงพอ</text>
+      </svg>`,
+    },
+    {
+      name: "ธรรมชาติ",
+      categories: ["ธรรมชาติ"],
+      fact: "ธรรมชาติรอบตัวเรามีภูเขา ป่าไม้ แม่น้ำ และอากาศบริสุทธิ์ ช่วยให้โลกน่าอยู่ และเราควรร่วมกันดูแลรักษา",
+      svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="ธรรมชาติการ์ตูนน่ารัก ภูเขา ต้นไม้ แม่น้ำ ดอกไม้ และดวงอาทิตย์">
+        <defs>
+          <linearGradient id="ntSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#cdefff"/>
+            <stop offset="1" stop-color="#eafff4"/>
+          </linearGradient>
+          <linearGradient id="ntHill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#a8ecb5"/>
+            <stop offset="1" stop-color="#79d992"/>
+          </linearGradient>
+          <linearGradient id="ntMt" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#b8e6d2"/>
+            <stop offset="1" stop-color="#7fcbb0"/>
+          </linearGradient>
+        </defs>
+        <rect width="360" height="240" fill="url(#ntSky)"/>
+        <rect x="100" y="10" width="160" height="24" rx="12" fill="#ffffff" opacity="0.86"/>
+        <text x="180" y="26" font-family="Mali, sans-serif" font-size="12" font-weight="700" fill="#2f7a55" text-anchor="middle">ธรรมชาติสวยงาม</text>
+        <g>
+          <circle cx="50" cy="58" r="20" fill="#ffe066"/>
+          <g stroke="#ffd43b" stroke-width="3" stroke-linecap="round">
+            <line x1="50" y1="27" x2="50" y2="33"/>
+            <line x1="50" y1="83" x2="50" y2="89"/>
+            <line x1="19" y1="58" x2="25" y2="58"/>
+            <line x1="75" y1="58" x2="81" y2="58"/>
+            <line x1="28" y1="36" x2="33" y2="41"/>
+            <line x1="67" y1="75" x2="72" y2="80"/>
+            <line x1="72" y1="36" x2="67" y2="41"/>
+            <line x1="33" y1="75" x2="28" y2="80"/>
+          </g>
+          <circle cx="43" cy="56" r="2.4" fill="#a06a00"/><circle cx="57" cy="56" r="2.4" fill="#a06a00"/>
+          <ellipse cx="38" cy="62" rx="3.5" ry="2.2" fill="#ffb0c8" opacity="0.8"/>
+          <ellipse cx="62" cy="62" rx="3.5" ry="2.2" fill="#ffb0c8" opacity="0.8"/>
+          <path d="M45 63 Q50 68 55 63" fill="none" stroke="#a06a00" stroke-width="2" stroke-linecap="round"/>
+        </g>
+        <g fill="#ffffff" opacity="0.9">
+          <ellipse cx="140" cy="66" rx="22" ry="12"/><ellipse cx="124" cy="71" rx="13" ry="9"/><ellipse cx="157" cy="71" rx="14" ry="9"/>
+          <ellipse cx="282" cy="64" rx="20" ry="11"/><ellipse cx="267" cy="69" rx="12" ry="8"/><ellipse cx="297" cy="69" rx="13" ry="8"/>
+        </g>
+        <polygon points="188,170 268,82 348,170" fill="url(#ntMt)"/>
+        <polygon points="244,108 268,82 292,108 280,103 270,115 258,103" fill="#ffffff"/>
+        <polygon points="292,154 332,112 360,146 360,170 292,170" fill="#95d8c3"/>
+        <polygon points="318,128 332,112 346,128 338,125 331,134 323,125" fill="#ffffff"/>
+        <path d="M0 196 Q90 176 180 190 T360 186 L360 240 L0 240 Z" fill="url(#ntHill)"/>
+        <path d="M244 164 Q226 182 240 200 Q254 216 222 240 L258 240 Q286 214 268 196 Q252 180 266 164 Z" fill="#7cd6f5"/>
+        <path d="M252 178 Q242 190 250 200" fill="none" stroke="#c9efff" stroke-width="2" stroke-linecap="round"/>
+        <g>
+          <rect x="84" y="148" width="12" height="42" rx="6" fill="#b07a50"/>
+          <circle cx="68" cy="144" r="19" fill="#6fd486"/>
+          <circle cx="102" cy="144" r="19" fill="#6fd486"/>
+          <circle cx="85" cy="126" r="24" fill="#7fdd90"/>
+          <circle cx="77" cy="124" r="2.6" fill="#2e6b3d"/><circle cx="93" cy="124" r="2.6" fill="#2e6b3d"/>
+          <ellipse cx="70" cy="131" rx="3.5" ry="2.2" fill="#ffb0c8" opacity="0.8"/>
+          <ellipse cx="100" cy="131" rx="3.5" ry="2.2" fill="#ffb0c8" opacity="0.8"/>
+          <path d="M79 131 Q85 136 91 131" fill="none" stroke="#2e6b3d" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="117" cy="114" r="4" fill="#ff9ec4"/><circle cx="127" cy="120" r="3" fill="#ffe066"/><circle cx="111" cy="123" r="2.5" fill="#ffffff"/>
+        </g>
+        <g>
+          <rect x="322" y="158" width="10" height="34" rx="5" fill="#b07a50"/>
+          <circle cx="310" cy="154" r="16" fill="#6fd486"/>
+          <circle cx="338" cy="152" r="14" fill="#6fd486"/>
+          <circle cx="326" cy="138" r="20" fill="#7fdd90"/>
+          <circle cx="319" cy="136" r="2.2" fill="#2e6b3d"/><circle cx="333" cy="136" r="2.2" fill="#2e6b3d"/>
+          <path d="M321 142 Q326 146 331 142" fill="none" stroke="#2e6b3d" stroke-width="1.4" stroke-linecap="round"/>
+        </g>
+        <g>
+          <circle cx="40" cy="210" r="6" fill="#ff9ec4"/><circle cx="29" cy="214" r="4" fill="#ffb3d1"/><circle cx="51" cy="214" r="4" fill="#ffb3d1"/>
+          <line x1="40" y1="216" x2="40" y2="230" stroke="#4b9a5a" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="286" cy="216" r="6" fill="#ffe066"/><circle cx="275" cy="220" r="4" fill="#fff0a8"/><circle cx="297" cy="220" r="4" fill="#fff0a8"/>
+          <line x1="286" y1="222" x2="286" y2="234" stroke="#4b9a5a" stroke-width="2.5" stroke-linecap="round"/>
+        </g>
+        <text x="180" y="232" font-family="Mali, sans-serif" font-size="8" fill="#2f7a55" text-anchor="middle">ช่วยกันดูแลธรรมชาติรอบตัวเรา</text>
+      </svg>`,
+    },
+    {
+      name: "ปริศนา",
+      categories: ["ปริศนา"],
+      fact: "เกมปริศนาช่วยฝึกการสังเกต การคิดอย่างมีเหตุผล และความอดทน ลองมองหารูปแบบที่ซ่อนอยู่แล้วค่อย ๆ แก้ทีละขั้น",
+      svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="ปริศนาการ์ตูนน่ารัก จิ๊กซอว์ แว่นขยาย และหลอดไฟ">
+        <defs>
+          <linearGradient id="pzBg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#e9e4ff"/>
+            <stop offset="1" stop-color="#e2f7ff"/>
+          </linearGradient>
+        </defs>
+        <rect width="360" height="240" fill="url(#pzBg)"/>
+        <g fill="#ffe066">
+          <path d="M34 44 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5 z"/>
+          <path d="M336 42 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5 z"/>
+          <path d="M176 68 l1.2 3.5 3.5 1.2 -3.5 1.2 -1.2 3.5 -1.2 -3.5 -3.5 -1.2 3.5 -1.2 z"/>
+        </g>
+        <rect x="110" y="10" width="140" height="24" rx="12" fill="#ffffff" opacity="0.88"/>
+        <text x="180" y="26" font-family="Mali, sans-serif" font-size="12" font-weight="700" fill="#5b4bb0" text-anchor="middle">ปริศนาน่าคิด</text>
+        <g>
+          <rect x="47" y="88" width="46" height="46" rx="12" fill="#ffb3d1"/>
+          <circle cx="93" cy="111" r="8" fill="#ffb3d1"/>
+          <rect x="97" y="88" width="46" height="46" rx="12" fill="#9bd9ff"/>
+          <circle cx="120" cy="134" r="8" fill="#9bd9ff"/>
+          <rect x="47" y="138" width="46" height="46" rx="12" fill="#b8f0c0"/>
+          <rect x="97" y="138" width="46" height="46" rx="12" fill="#ffffff" opacity="0.45" stroke="#7a6bd9" stroke-width="2" stroke-dasharray="6 5"/>
+          <circle cx="62" cy="106" r="2.4" fill="#8a3b62"/><circle cx="78" cy="106" r="2.4" fill="#8a3b62"/>
+          <ellipse cx="56" cy="113" rx="3.2" ry="2" fill="#ff7fae" opacity="0.75"/>
+          <ellipse cx="84" cy="113" rx="3.2" ry="2" fill="#ff7fae" opacity="0.75"/>
+          <path d="M64 113 Q70 118 76 113" fill="none" stroke="#8a3b62" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="66" cy="160" r="2.2" fill="#2f7a45"/><circle cx="78" cy="160" r="2.2" fill="#2f7a45"/>
+          <path d="M68 166 Q72 169 76 166" fill="none" stroke="#2f7a45" stroke-width="1.4" stroke-linecap="round"/>
+          <text x="120" y="172" font-family="Mali, sans-serif" font-size="26" font-weight="700" fill="#7a6bd9" text-anchor="middle">?</text>
+        </g>
+        <g>
+          <line x1="282" y1="126" x2="310" y2="154" stroke="#7a8cff" stroke-width="9" stroke-linecap="round"/>
+          <circle cx="260" cy="104" r="30" fill="#ffffff" opacity="0.7" stroke="#8aa4ff" stroke-width="5"/>
+          <path d="M242 94 Q248 84 258 82" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.9"/>
+          <text x="260" y="115" font-family="Mali, sans-serif" font-size="26" font-weight="700" fill="#5b6bd9" text-anchor="middle">?</text>
+        </g>
+        <g>
+          <g stroke="#ffd166" stroke-width="2.5" stroke-linecap="round">
+            <line x1="300" y1="146" x2="300" y2="152"/>
+            <line x1="300" y1="204" x2="300" y2="210"/>
+            <line x1="270" y1="178" x2="276" y2="178"/>
+            <line x1="324" y1="178" x2="330" y2="178"/>
+            <line x1="278" y1="156" x2="282" y2="160"/>
+            <line x1="318" y1="196" x2="322" y2="200"/>
+            <line x1="322" y1="156" x2="318" y2="160"/>
+            <line x1="282" y1="196" x2="278" y2="200"/>
+          </g>
+          <circle cx="300" cy="178" r="19" fill="#ffe066" stroke="#f0b94a" stroke-width="2"/>
+          <rect x="291" y="195" width="18" height="9" rx="4" fill="#b8b0d9"/>
+          <circle cx="294" cy="175" r="2" fill="#7a5a1e"/><circle cx="306" cy="175" r="2" fill="#7a5a1e"/>
+          <ellipse cx="289" cy="181" rx="2.8" ry="1.8" fill="#ffb0c8" opacity="0.8"/>
+          <ellipse cx="311" cy="181" rx="2.8" ry="1.8" fill="#ffb0c8" opacity="0.8"/>
+          <path d="M295 181 Q300 185 305 181" fill="none" stroke="#7a5a1e" stroke-width="1.4" stroke-linecap="round"/>
+        </g>
+        <text x="180" y="232" font-family="Mali, sans-serif" font-size="8" fill="#6b5b9a" text-anchor="middle">ลองสังเกตและคิดหาคำตอบนะ</text>
+      </svg>`,
+    },
+    {
+      name: "สัตว์ต่างๆ",
+      categories: ["สัตว์ต่างๆ"],
+      fact: "สัตว์มีหลายชนิด ทั้งสัตว์เลี้ยงลูกด้วยนม นก ปลา และแมลง แต่ละชนิดมีที่อยู่และอาหารต่างกัน เราควรดูแลสัตว์อย่างเมตตา",
+      svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="สัตว์ต่างๆการ์ตูนน่ารัก แมว กระต่าย หมีแพนด้า และนก">
+        <defs>
+          <linearGradient id="anBg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#e6fff1"/>
+            <stop offset="1" stop-color="#fff9e2"/>
+          </linearGradient>
+          <linearGradient id="anHill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#b3efbf"/>
+            <stop offset="1" stop-color="#8fe0a2"/>
+          </linearGradient>
+        </defs>
+        <rect width="360" height="240" fill="url(#anBg)"/>
+        <g fill="#ffe066">
+          <path d="M28 48 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5 z"/>
+          <path d="M336 132 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5 z"/>
+        </g>
+        <rect x="112" y="10" width="136" height="24" rx="12" fill="#ffffff" opacity="0.88"/>
+        <text x="180" y="26" font-family="Mali, sans-serif" font-size="12" font-weight="700" fill="#3d7a52" text-anchor="middle">สัตว์ต่างๆ</text>
+        <path d="M0 194 Q90 178 180 192 T360 188 L360 240 L0 240 Z" fill="url(#anHill)"/>
+        <g>
+          <polygon points="56,120 64,92 84,110" fill="#ffd59a"/>
+          <polygon points="108,120 100,92 80,110" fill="#ffd59a"/>
+          <polygon points="63,114 67,100 77,110" fill="#ffb3c8"/>
+          <polygon points="101,114 97,100 87,110" fill="#ffb3c8"/>
+          <ellipse cx="66" cy="176" rx="13" ry="9" fill="#ffd59a"/>
+          <ellipse cx="98" cy="176" rx="13" ry="9" fill="#ffd59a"/>
+          <circle cx="82" cy="142" r="31" fill="#ffd59a"/>
+          <path d="M74 116 L78 124 M82 114 L82 123 M90 116 L86 124" stroke="#d99a5b" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="71" cy="138" r="3.2" fill="#5b3a2a"/><circle cx="93" cy="138" r="3.2" fill="#5b3a2a"/>
+          <circle cx="70" cy="137" r="1" fill="#ffffff"/><circle cx="92" cy="137" r="1" fill="#ffffff"/>
+          <ellipse cx="82" cy="147" rx="2.8" ry="2" fill="#ff8fb0"/>
+          <path d="M76 151 Q79 154 82 150 Q85 154 88 151" fill="none" stroke="#5b3a2a" stroke-width="1.5" stroke-linecap="round"/>
+          <g stroke="#b07a50" stroke-width="1.2" stroke-linecap="round">
+            <line x1="50" y1="140" x2="62" y2="143"/>
+            <line x1="50" y1="148" x2="61" y2="147"/>
+            <line x1="114" y1="140" x2="102" y2="143"/>
+            <line x1="114" y1="148" x2="103" y2="147"/>
+          </g>
+          <ellipse cx="64" cy="148" rx="4" ry="2.4" fill="#ffb0c8" opacity="0.75"/>
+          <ellipse cx="100" cy="148" rx="4" ry="2.4" fill="#ffb0c8" opacity="0.75"/>
+        </g>
+        <g>
+          <ellipse cx="169" cy="92" rx="9" ry="28" fill="#ffffff" stroke="#f0e6f5" stroke-width="1.5" transform="rotate(-8 169 92)"/>
+          <ellipse cx="191" cy="92" rx="9" ry="28" fill="#ffffff" stroke="#f0e6f5" stroke-width="1.5" transform="rotate(8 191 92)"/>
+          <ellipse cx="169" cy="92" rx="4" ry="19" fill="#ffc2d9" transform="rotate(-8 169 92)"/>
+          <ellipse cx="191" cy="92" rx="4" ry="19" fill="#ffc2d9" transform="rotate(8 191 92)"/>
+          <circle cx="180" cy="142" r="30" fill="#ffffff" stroke="#f0e6f5" stroke-width="1.5"/>
+          <circle cx="170" cy="138" r="3" fill="#5b3a63"/><circle cx="190" cy="138" r="3" fill="#5b3a63"/>
+          <circle cx="169" cy="137" r="1" fill="#ffffff"/><circle cx="189" cy="137" r="1" fill="#ffffff"/>
+          <ellipse cx="180" cy="146" rx="2.8" ry="2" fill="#ff8fb0"/>
+          <path d="M175 151 Q180 155 185 151" fill="none" stroke="#5b3a63" stroke-width="1.5" stroke-linecap="round"/>
+          <ellipse cx="162" cy="146" rx="4" ry="2.4" fill="#ffb0c8" opacity="0.8"/>
+          <ellipse cx="198" cy="146" rx="4" ry="2.4" fill="#ffb0c8" opacity="0.8"/>
+        </g>
+        <g>
+          <circle cx="251" cy="118" r="12" fill="#3f3a52"/><circle cx="305" cy="118" r="12" fill="#3f3a52"/>
+          <circle cx="278" cy="146" r="31" fill="#ffffff"/>
+          <ellipse cx="267" cy="140" rx="9" ry="11" fill="#3f3a52" transform="rotate(-15 267 140)"/>
+          <ellipse cx="289" cy="140" rx="9" ry="11" fill="#3f3a52" transform="rotate(15 289 140)"/>
+          <circle cx="267" cy="140" r="3" fill="#ffffff"/><circle cx="289" cy="140" r="3" fill="#ffffff"/>
+          <circle cx="267" cy="140" r="1.4" fill="#3f3a52"/><circle cx="289" cy="140" r="1.4" fill="#3f3a52"/>
+          <ellipse cx="278" cy="151" rx="3.2" ry="2.2" fill="#3f3a52"/>
+          <path d="M272 155 Q278 160 284 155" fill="none" stroke="#3f3a52" stroke-width="1.5" stroke-linecap="round"/>
+          <ellipse cx="259" cy="152" rx="3.8" ry="2.2" fill="#ffb0c8" opacity="0.75"/>
+          <ellipse cx="297" cy="152" rx="3.8" ry="2.2" fill="#ffb0c8" opacity="0.75"/>
+        </g>
+        <g>
+          <circle cx="132" cy="204" r="12" fill="#ffe066"/>
+          <circle cx="128" cy="201" r="1.8" fill="#7a5a1e"/><circle cx="136" cy="201" r="1.8" fill="#7a5a1e"/>
+          <polygon points="132,204 143,207 132,211" fill="#ffb07c"/>
+          <path d="M125 212 Q132 216 139 212" fill="none" stroke="#7a5a1e" stroke-width="1.3" stroke-linecap="round"/>
+          <ellipse cx="124" cy="208" rx="3" ry="1.8" fill="#ffb07c" opacity="0.8"/>
+        </g>
+        <g>
+          <ellipse cx="324" cy="66" rx="12" ry="9" fill="#9bd9ff"/>
+          <circle cx="316" cy="58" r="9" fill="#9bd9ff"/>
+          <polygon points="307,58 298,61 307,64" fill="#ffb07c"/>
+          <circle cx="314" cy="56" r="1.8" fill="#2f557a"/>
+          <path d="M316 62 Q320 64 323 61" fill="none" stroke="#2f557a" stroke-width="1.2" stroke-linecap="round"/>
+          <polygon points="330,60 342,54 338,66" fill="#7fc4ee"/>
+        </g>
+        <text x="180" y="232" font-family="Mali, sans-serif" font-size="8" fill="#3d7a52" text-anchor="middle">ดูแลสัตว์อย่างเมตตา</text>
       </svg>`,
     },
   ];

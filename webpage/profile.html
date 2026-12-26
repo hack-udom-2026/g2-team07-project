@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StudyMate · โปรไฟล์ส่วนตัว</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="page-profile">
+  <div id="stars"></div>
+
+  <header class="card">
+    <svg class="rabbit" viewBox="0 0 120 140" role="img" aria-label="กระต่ายน้อยมาสคอต">
+      <ellipse cx="45" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(-8 45 30)"/>
+      <ellipse cx="45" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(-8 45 30)"/>
+      <ellipse cx="75" cy="30" rx="10" ry="27" fill="#fff" transform="rotate(8 75 30)"/>
+      <ellipse cx="75" cy="34" rx="5" ry="18" fill="#ffd9e8" transform="rotate(8 75 30)"/>
+      <ellipse cx="60" cy="112" rx="25" ry="23" fill="#fff"/>
+      <circle cx="60" cy="78" r="27" fill="#fff"/>
+      <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+      <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+      <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+      <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+      <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="#ffd9e8" opacity="0.9"/>
+      <ellipse cx="50" cy="128" rx="8" ry="5" fill="#fff"/>
+      <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
+    </svg>
+    <h1>StudyMate</h1>
+  </header>
+
+  <nav class="site-nav">
+    <a href="home.html">ตาราง &amp; การบ้าน</a>
+    <a href="study.html">ห้องอ่านหนังสือ</a>
+    <a href="notes.html">โน้ตกำลังใจ</a>
+    <a href="group.html">งานกลุ่ม</a>
+    <a href="puzzle.html">เกมจิ๊กซอว์</a>
+    <a class="active" href="profile.html" id="auth-nav">โปรไฟล์</a>
+  </nav>
+
+  <main class="card content profile-card">
+    <div class="calendar-heading">
+      <h2>โปรไฟล์ส่วนตัว</h2>
+    </div>
+
+    <p id="profile-message" class="auth-message" role="status" aria-live="polite"></p>
+
+    <section id="profile-view" class="profile-view">
+      <div class="profile-hero">
+        <div id="profile-avatar" class="profile-avatar">🌸</div>
+        <div class="profile-hero-text">
+          <div id="profile-display-name" class="profile-name">กำลังโหลด...</div>
+          <div id="profile-email" class="profile-email"></div>
+          <div id="profile-joined" class="profile-meta"></div>
+        </div>
+      </div>
+      <p id="profile-bio" class="profile-bio"></p>
+      <div class="profile-info-grid">
+        <div class="profile-info-item">
+          <span>โรงเรียน</span>
+          <strong id="profile-school">-</strong>
+        </div>
+        <div class="profile-info-item">
+          <span>ระดับชั้น</span>
+          <strong id="profile-grade">-</strong>
+        </div>
+      </div>
+    </section>
+
+    <form id="profile-form" class="auth-form profile-form">
+      <h3>แก้ไขข้อมูลส่วนตัว</h3>
+      <div class="avatar-picker" id="avatar-picker" aria-label="เลือกอวาตาร์">
+        <button type="button" data-avatar="🌸">🌸</button>
+        <button type="button" data-avatar="🦋">🦋</button>
+        <button type="button" data-avatar="🌷">🌷</button>
+        <button type="button" data-avatar="✨">✨</button>
+        <button type="button" data-avatar="🐰">🐰</button>
+        <button type="button" data-avatar="🌙">🌙</button>
+        <button type="button" data-avatar="💖">💖</button>
+        <button type="button" data-avatar="🪄">🪄</button>
+      </div>
+      <label>
+        <span>อวาตาร์ (อีโมจิ)</span>
+        <input type="text" id="profile-avatar-input" maxlength="16" placeholder="🌸">
+      </label>
+      <label>
+        <span>ชื่อที่แสดง</span>
+        <input type="text" id="profile-name-input" maxlength="60" autocomplete="name" required>
+      </label>
+      <label>
+        <span>โรงเรียน</span>
+        <input type="text" id="profile-school-input" maxlength="100">
+      </label>
+      <label>
+        <span>ระดับชั้น</span>
+        <input type="text" id="profile-grade-input" maxlength="40" placeholder="เช่น ม.2">
+      </label>
+      <label>
+        <span>แนะนำตัวสั้น ๆ</span>
+        <textarea id="profile-bio-input" rows="3" maxlength="300" placeholder="เขียนอะไรเกี่ยวกับตัวเองสั้น ๆ ก็ได้"></textarea>
+      </label>
+      <button type="submit" class="auth-submit">บันทึกข้อมูล</button>
+    </form>
+
+    <form id="password-form" class="auth-form profile-form">
+      <h3>เปลี่ยนรหัสผ่าน</h3>
+      <label>
+        <span>รหัสผ่านปัจจุบัน</span>
+        <input type="password" id="current-password" autocomplete="current-password" required>
+      </label>
+      <label>
+        <span>รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)</span>
+        <input type="password" id="new-password" autocomplete="new-password" minlength="8" required>
+      </label>
+      <label>
+        <span>ยืนยันรหัสผ่านใหม่</span>
+        <input type="password" id="confirm-new-password" autocomplete="new-password" minlength="8" required>
+      </label>
+      <button type="submit" class="auth-submit">เปลี่ยนรหัสผ่าน</button>
+    </form>
+
+    <button type="button" id="logout-button" class="auth-logout">ออกจากระบบ</button>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
