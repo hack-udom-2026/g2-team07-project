@@ -1049,7 +1049,7 @@ body.page-puzzle h1 {
 }
 
 .puzzle-card {
-  width: min(780px, 96%);
+  width: min(920px, 96%);
 }
 
 .puzzle-hint {
@@ -1059,50 +1059,80 @@ body.page-puzzle h1 {
   font-size: 0.95rem;
 }
 
-.puzzle-picker,
-.puzzle-levels {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.picker-btn,
-.puzzle-levels button {
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  color: #4a3b63;
-  font-family: inherit;
-  font-size: 0.95rem;
-  font-weight: 600;
-}
-
-.picker-btn:hover,
-.puzzle-levels button:hover {
-  background: rgba(255, 255, 255, 0.9);
-}
-
-.picker-btn.active,
-.puzzle-levels button.active {
-  background: linear-gradient(135deg, #4fa8e8, #8fd0f5);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.5);
-}
-
 .puzzle-play {
   display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 20px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+}
+
+.puzzle-main {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .puzzle-board-wrap {
-  flex: 1 1 340px;
-  max-width: 460px;
+  width: 100%;
+  max-width: 100%;
+}
+
+.puzzle-side {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.puzzle-panel {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  align-items: start;
+  gap: 6px 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+}
+
+.puzzle-panel-title {
+  padding-top: 4px;
+  color: #2f7ab8;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.puzzle-panel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.puzzle-panel-list button {
+  width: 100%;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(79, 168, 232, 0.35);
+  color: #4a3b63;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+}
+
+.puzzle-panel-list button:hover {
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.puzzle-panel-list button.active {
+  background: linear-gradient(135deg, #4fa8e8, #8fd0f5);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.5);
 }
 
 .puzzle-board {
@@ -1182,13 +1212,6 @@ body.page-puzzle h1 {
   text-align: center;
 }
 
-.puzzle-side {
-  width: 190px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
 .puzzle-preview-box {
   padding: 10px;
   border-radius: 14px;
@@ -1209,6 +1232,21 @@ body.page-puzzle h1 {
   width: 100%;
   height: auto;
   border-radius: 8px;
+}
+
+.puzzle-preview-hidden {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px dashed rgba(79, 168, 232, 0.45);
+  background: rgba(255, 255, 255, 0.35);
+  color: #4a3b63;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: center;
 }
 
 /* สถิติเกม (เวลา คะแนน ชิ้นที่ต่อถูก จำนวนสลับ) อยู่ใน .puzzle-stats ด้านล่าง */
@@ -1256,46 +1294,29 @@ body.page-puzzle h1 {
   font-size: 0.95rem;
 }
 
-@media (max-width: 620px) {
-  .puzzle-side {
-    width: 100%;
+@media (max-width: 800px) {
+  .puzzle-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .puzzle-bottom {
+    grid-template-columns: 1fr;
   }
 }
 
-/* หมวดหมู่ภาพ */
-.puzzle-categories {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.cat-btn {
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.45);
-  border: 1px solid rgba(79, 168, 232, 0.45);
-  color: #4a3b63;
-  font-family: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
-.cat-btn:hover {
-  background: rgba(255, 255, 255, 0.85);
-}
-
-.cat-btn.active {
-  background: linear-gradient(135deg, #4fa8e8, #8fd0f5);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.5);
+/* กล่องวิธีเล่นและประวัติการเล่น */
+.puzzle-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 18px;
+  align-items: start;
 }
 
 /* กล่องสถิติ เวลา คะแนน ชิ้นที่ต่อถูก จำนวนสลับ */
 .puzzle-stats {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -1385,8 +1406,8 @@ body.page-puzzle h1 {
   justify-content: center;
   padding: 24px;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(3px);
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(6px);
   color: #4a3b63;
   font-weight: 700;
   text-align: center;
@@ -1399,6 +1420,10 @@ body.page-puzzle h1 {
 
 .puzzle-board.waiting .jig-piece {
   cursor: default;
+}
+
+.puzzle-board.waiting .jig-art {
+  visibility: hidden;
 }
 
 .puzzle-board.waiting .jig-piece:hover {
@@ -1428,19 +1453,48 @@ body.page-puzzle h1 {
   gap: 10px;
 }
 
-/* กล่องวิธีเล่น */
-.puzzle-how {
-  margin-top: 18px;
+/* ประวัติการเล่น */
+.puzzle-history-box {
   padding: 12px 18px;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.4);
-  border: 1px dashed rgba(79, 168, 232, 0.6);
+  border: 1px solid rgba(79, 168, 232, 0.35);
+}
+
+.puzzle-history-box h3 {
+  margin: 0 0 8px;
+  color: #2f7ab8;
+  font-size: 1rem;
+}
+
+.puzzle-history-row {
+  padding: 4px 0;
+  color: #4a3b63;
+  font-size: 0.9rem;
+  border-bottom: 1px dashed rgba(79, 168, 232, 0.25);
+}
+
+.puzzle-history-row:last-child {
+  border-bottom: none;
+}
+
+.puzzle-history-empty {
+  margin: 0;
+  color: #7a6f8f;
+  font-size: 0.9rem;
+}
+
+/* กล่องวิธีเล่น */
+.puzzle-how {
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(79, 168, 232, 0.35);
 }
 
 .puzzle-how summary {
-  color: #4a3b63;
+  color: #2f7ab8;
   font-weight: 700;
-  text-align: center;
   cursor: pointer;
 }
 
@@ -1464,7 +1518,9 @@ body.page-puzzle h1 {
   fill: currentColor;
 }
 
-.h2-icon {
+.h2-icon,
+.h3-icon,
+.summary-icon {
   width: 1.05em;
   height: 1.05em;
   margin-right: 8px;

@@ -76,24 +76,30 @@
         <ellipse cx="70" cy="128" rx="8" ry="5" fill="#fff"/>
       </svg>
     </div>
-    <p class="puzzle-hint">เลือกหมวดหมู่ ภาพความรู้ และระดับความยาก แล้วกดปุ่ม "เริ่มเกม" — หนึ่งเกมมีเวลา 30 นาที และกรอกคะแนนเองได้ที่ช่องคะแนน</p>
-    <div id="puzzle-categories" class="puzzle-categories"></div>
-    <div id="puzzle-picker" class="puzzle-picker"></div>
-    <div id="puzzle-levels" class="puzzle-levels">
-      <button type="button" data-cols="3" data-rows="2">ง่าย 3×2</button>
-      <button type="button" class="active" data-cols="4" data-rows="3">ปกติ 4×3</button>
-      <button type="button" data-cols="6" data-rows="4">ยาก 6×4</button>
-    </div>
+    <p class="puzzle-hint">เลือกหมวดหมู่และระดับความยาก แล้วกดปุ่ม "เริ่มเกม" — หนึ่งเกมมีเวลา 30 นาที และกรอกคะแนนเองได้ที่ช่องคะแนน</p>
     <div class="puzzle-play">
-      <div class="puzzle-board-wrap">
-        <div id="puzzle-board" class="puzzle-board"></div>
-        <div id="puzzle-overlay" class="puzzle-overlay">กดปุ่ม "เริ่มเกม" หรือกดตรงนี้<br>เพื่อเริ่มต่อภาพ</div>
+      <div class="puzzle-main">
+        <div class="puzzle-board-wrap">
+          <div id="puzzle-board" class="puzzle-board"></div>
+          <div id="puzzle-overlay" class="puzzle-overlay">กดปุ่ม "เริ่มเกม" หรือกดตรงนี้<br>เพื่อเริ่มต่อภาพ</div>
+        </div>
+        <div class="puzzle-controls">
+          <button type="button" id="puzzle-start" class="puzzle-start">เริ่มเกม</button>
+          <button type="button" id="puzzle-hint" class="puzzle-hint-btn" disabled>คำใบ้ (เหลือ 3)</button>
+          <button type="button" id="puzzle-restart" class="puzzle-restart">สลับชิ้นใหม่</button>
+        </div>
+        <div id="puzzle-win" class="puzzle-win">
+          <div class="puzzle-win-title">เก่งมาก! ต่อสำเร็จ</div>
+          <div id="puzzle-stars" class="puzzle-stars"></div>
+          <div id="puzzle-win-stats" class="puzzle-win-stats"></div>
+          <p id="puzzle-fact" class="puzzle-fact"></p>
+          <div class="puzzle-win-buttons">
+            <button type="button" id="puzzle-again" class="puzzle-next">เล่นอีกครั้ง</button>
+            <button type="button" id="puzzle-next" class="puzzle-next">สุ่มภาพใหม่</button>
+          </div>
+        </div>
       </div>
       <aside class="puzzle-side">
-        <div class="puzzle-preview-box">
-          <div class="puzzle-preview-label">ภาพต้นฉบับ · <span id="puzzle-preview-name"></span></div>
-          <div id="puzzle-preview" class="puzzle-preview"></div>
-        </div>
         <div class="puzzle-stats">
           <div class="stat-box">
             <span class="stat-label">เวลาที่เหลือ</span>
@@ -112,24 +118,22 @@
             <span id="puzzle-moves" class="stat-value">0 ครั้ง</span>
           </div>
         </div>
+        <div class="puzzle-panel">
+          <div class="puzzle-panel-title">หมวดหมู่</div>
+          <div id="puzzle-categories" class="puzzle-panel-list"></div>
+        </div>
+        <div class="puzzle-panel">
+          <div class="puzzle-panel-title">ระดับความยาก</div>
+          <div id="puzzle-levels" class="puzzle-panel-list">
+            <button type="button" data-cols="3" data-rows="2">ง่าย 3×2</button>
+            <button type="button" class="active" data-cols="4" data-rows="3">ปกติ 4×3</button>
+            <button type="button" data-cols="6" data-rows="4">ยาก 6×4</button>
+          </div>
+        </div>
       </aside>
     </div>
-    <div class="puzzle-controls">
-      <button type="button" id="puzzle-start" class="puzzle-start">เริ่มเกม</button>
-      <button type="button" id="puzzle-hint" class="puzzle-hint-btn" disabled>คำใบ้ (เหลือ 3)</button>
-      <button type="button" id="puzzle-restart" class="puzzle-restart">สลับชิ้นใหม่</button>
-    </div>
-    <div id="puzzle-win" class="puzzle-win">
-      <div class="puzzle-win-title">เก่งมาก! ต่อสำเร็จ</div>
-      <div id="puzzle-stars" class="puzzle-stars"></div>
-      <div id="puzzle-win-stats" class="puzzle-win-stats"></div>
-      <p id="puzzle-fact" class="puzzle-fact"></p>
-      <div class="puzzle-win-buttons">
-        <button type="button" id="puzzle-again" class="puzzle-next">เล่นอีกครั้ง</button>
-        <button type="button" id="puzzle-next" class="puzzle-next">เล่นภาพถัดไป</button>
-      </div>
-    </div>
-    <details class="puzzle-how">
+    <div class="puzzle-bottom">
+      <details class="puzzle-how" open>
       <summary>วิธีเล่นเกมจิ๊กซอว์</summary>
       <ol>
         <li>จิ๊กซอว์คือเกมต่อภาพ ภาพหนึ่งถูกตัดเป็นชิ้น ๆ แล้วสลับตำแหน่งกันไว้ หน้าที่ของเราคือสลับชิ้นกลับให้กลายเป็นภาพเดิมให้ไวที่สุด</li>
@@ -139,8 +143,13 @@
         <li>ติดตรงไหนกดปุ่ม "คำใบ้" ได้ 3 ครั้ง คำใบ้จะช่วยวางชิ้นที่ยังผิดตำแหน่งให้ถูก 1 ชิ้น</li>
         <li>หนึ่งเกมมีเวลา 30 นาที ถ้าหมดเวลาก่อนต่อครบต้องกด "สลับชิ้นใหม่" เพื่อเริ่มเกมใหม่ และพิมพ์คะแนนเองได้ที่ช่องคะแนน</li>
         <li>ต่อครบทุกชิ้นจะได้ดาว คะแนนสรุป และความรู้จากภาพนั้น แล้วกด "เล่นภาพถัดไป" ต่อได้เลย</li>
-      </ol>
-    </details>
+        </ol>
+      </details>
+      <section class="puzzle-history-box">
+        <h3>ประวัติการเล่นล่าสุด</h3>
+        <div id="puzzle-history" class="puzzle-history"></div>
+      </section>
+    </div>
   </main>
 
   <script src="script.js"></script>

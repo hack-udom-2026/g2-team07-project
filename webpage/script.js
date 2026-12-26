@@ -36,6 +36,18 @@ function makeChip(kind, dateStr) {
   return chip;
 }
 
+async function api(url, options = {}) {
+  const init = { ...options };
+  if (init.body !== undefined && typeof init.body !== "string") {
+    init.headers = { "Content-Type": "application/json", ...(init.headers || {}) };
+    init.body = JSON.stringify(init.body);
+  }
+  const response = await fetch(url, init);
+  if (!response.ok) throw new Error("API error " + response.status);
+  if (response.status === 204) return null;
+  return response.json();
+}
+
 // ---------- หน้า ตาราง & การบ้าน ----------
 
 if (document.getElementById("add-form")) {
@@ -44,22 +56,26 @@ if (document.getElementById("add-form")) {
   const form = document.getElementById("add-form");
   const list = document.getElementById("homework-list");
 
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const title = document.getElementById("title").value.trim();
     if (!title) return;
-    homeworks.push({
-      title,
-      due: document.getElementById("due").value,
-      exam: document.getElementById("exam").value,
+    const item = await api("/api/homeworks", {
+      method: "POST",
+      body: {
+        title,
+        due: document.getElementById("due").value,
+        exam: document.getElementById("exam").value,
+      },
     });
+    homeworks.push(item);
     form.reset();
     renderHomeworks();
   });
 
   function renderHomeworks() {
     list.innerHTML = "";
-    homeworks.forEach((item, index) => {
+    homeworks.forEach((item) => {
       const row = document.createElement("div");
       row.className = "homework-item";
 
@@ -79,8 +95,9 @@ if (document.getElementById("add-form")) {
       const deleteButton = document.createElement("button");
       deleteButton.textContent = "ลบ";
       deleteButton.className = "delete-btn";
-      deleteButton.addEventListener("click", () => {
-        homeworks.splice(index, 1);
+      deleteButton.addEventListener("click", async () => {
+        await api("/api/homeworks/" + item.id, { method: "DELETE" });
+        homeworks = homeworks.filter((entry) => entry.id !== item.id);
         renderHomeworks();
       });
       row.appendChild(deleteButton);
@@ -88,6 +105,59 @@ if (document.getElementById("add-form")) {
       list.appendChild(row);
     });
   }
+
+  async function loadHomeworks() {
+    homeworks = await api("/api/homeworks");
+    renderHomeworks();
+  }
+
+  loadHomeworks();
+}
+
+// ---------- หน้า ตารางเรียนประจำสัปดาห์ ----------
+
+if (document.querySelector("table.schedule")) {
+  const scheduleTable = document.querySelector("table.schedule");
+  const dayKeys = ["sun", "mon", "tue", "wed", "thu"];
+  const scheduleInputs = [];
+  const saveTimers = {};
+
+  scheduleTable.querySelectorAll("tbody tr").forEach((row) => {
+    const periodText = row.querySelector("th")?.textContent || "";
+    const periodMatch = periodText.match(/\d+/);
+    if (!periodMatch) return;
+    const period = Number(periodMatch[0]);
+    row.querySelectorAll("td input").forEach((input, dayIndex) => {
+      const id = dayKeys[dayIndex] + "-" + period;
+      scheduleInputs.push({ id, input });
+      input.addEventListener("input", () => {
+        clearTimeout(saveTimers[id]);
+        saveTimers[id] = setTimeout(async () => {
+          await api("/api/schedule/" + id, {
+            method: "PUT",
+            body: { subject: input.value.trim() },
+          });
+        }, 400);
+      });
+      input.addEventListener("change", async () => {
+        clearTimeout(saveTimers[id]);
+        await api("/api/schedule/" + id, {
+          method: "PUT",
+          body: { subject: input.value.trim() },
+        });
+      });
+    });
+  });
+
+  async function loadSchedule() {
+    const rows = await api("/api/schedule");
+    const subjects = new Map(rows.map((row) => [row.id, row.subject]));
+    scheduleInputs.forEach(({ id, input }) => {
+      input.value = subjects.get(id) || "";
+    });
+  }
+
+  loadSchedule();
 }
 
 // ---------- หน้า ห้องอ่านหนังสือ ----------
@@ -119,14 +189,19 @@ if (document.getElementById("timer-display")) {
     refreshTimerButtons();
   });
 
-  saveButton.addEventListener("click", () => {
+  saveButton.addEventListener("click", async () => {
     clearInterval(timerId);
     timerId = null;
+    const seconds = timerSeconds;
     const at = new Date().toISOString();
-    studyLogs.push({ seconds: timerSeconds, at });
     timerSeconds = 0;
     timerDisplay.textContent = formatTime(0);
     saveButton.disabled = true;
+    const log = await api("/api/study-logs", {
+      method: "POST",
+      body: { seconds, at },
+    });
+    studyLogs.push(log);
     renderStudyLogs();
   });
 
@@ -174,8 +249,9 @@ if (document.getElementById("timer-display")) {
       const deleteButton = document.createElement("button");
       deleteButton.textContent = "ลบ";
       deleteButton.className = "delete-btn";
-      deleteButton.addEventListener("click", () => {
-        studyLogs.splice(index, 1);
+      deleteButton.addEventListener("click", async () => {
+        await api("/api/study-logs/" + log.id, { method: "DELETE" });
+        studyLogs = studyLogs.filter((entry) => entry.id !== log.id);
         renderStudyLogs();
       });
 
@@ -254,56 +330,71 @@ if (document.getElementById("timer-display")) {
   }
 
   function renderFire() {
-    let totalSeconds = 0;
+    const goalSeconds = 300;
     const perDay = new Map();
     studyLogs.forEach((log) => {
-      totalSeconds += log.seconds;
       const key = startOfDay(new Date(log.at)).getTime();
       perDay.set(key, (perDay.get(key) || 0) + log.seconds);
     });
 
-    const hours = Math.floor(totalSeconds / 3600);
-
     const today = startOfDay(new Date());
+    const todaySeconds = perDay.get(today.getTime()) || 0;
+
     let days = 0;
     const cursor = new Date(today);
-    if (!perDay.has(cursor.getTime())) cursor.setDate(cursor.getDate() - 1);
-    while (perDay.has(cursor.getTime())) {
+    if (todaySeconds < goalSeconds) cursor.setDate(cursor.getDate() - 1);
+    while ((perDay.get(cursor.getTime()) || 0) >= goalSeconds) {
       days++;
       cursor.setDate(cursor.getDate() - 1);
     }
 
+    const fireLevel = days;
+
     fireScene.classList.remove("burn", "risk", "dead");
     fireHeading.classList.remove("mood-happy", "mood-angry");
-    fireHeading.classList.add(hours >= 1 ? "mood-happy" : "mood-angry");
+    fireHeading.classList.add(fireLevel >= 1 ? "mood-happy" : "mood-angry");
 
     const growth = Math.min(0.6 + Math.max(days - 1, 0) * 0.1, 1);
     bigRabbitBody.style.transform = "scale(" + growth + ")";
 
-    if (hours < 1) {
+    if (fireLevel < 1) {
       fireScene.classList.add("dead");
       fireFlame.style.transform = "";
-      if (totalSeconds === 0) {
-        fireStatus.textContent = "ยังไม่ได้จุดไฟเลย อ่านครบ 1 ชั่วโมงแล้วไฟจะเริ่มขึ้นนะ";
+      if (todaySeconds === 0) {
+        fireStatus.textContent = "วันนี้ยังไม่ได้อ่านหนังสือ อ่านครบ 5 นาทีแล้วไฟจะเริ่มขึ้นนะ";
       } else {
-        fireStatus.textContent = "อ่านไปแล้ว " + durationText(totalSeconds) + " ยังไม่ครบ 1 ชั่วโมง ไฟยังไม่ขึ้น สู้ ๆ อีกนิดเดียว!";
+        fireStatus.textContent =
+          "วันนี้อ่านไปแล้ว " + durationText(todaySeconds) + " ขาดอีก " +
+          durationText(goalSeconds - todaySeconds) + " ไฟจึงจะขึ้น";
       }
     } else {
       fireScene.classList.add("burn");
-      const size = Math.min(1.6 + (hours - 1) * 0.3, 2.4);
+      const size = Math.min(1 + (fireLevel - 1) * 0.08, 2.4);
       fireFlame.style.transform = "scale(" + size + ")";
-      fireStatus.textContent = "อ่านครบ " + hours + " ชั่วโมงแล้ว ทุกชั่วโมงที่อ่านเพิ่ม ไฟจะสูงขึ้นทีละนิด";
+      fireStatus.textContent =
+        todaySeconds >= goalSeconds
+          ? "วันนี้อ่านครบ 5 นาทีแล้ว ไฟสว่างขึ้น " + fireLevel +
+            " ระดับ กระต่ายโตขึ้นอีกนิด ทุกวันที่อ่านครบ 5 นาทีไฟจะโตขึ้น"
+          : "วันนี้ยังไม่ครบ 5 นาที (อ่านไปแล้ว " + durationText(todaySeconds) +
+            ") แต่ไฟยังติดจากวันก่อน อ่านครบ 5 นาทีวันนี้เพื่อไม่ให้ไฟดับนะ";
     }
 
-    fireDays.textContent = "อ่านต่อเนื่องกัน " + days + " วัน · กระต่ายค่อย ๆ โตขึ้นทุกวันที่อ่าน";
+    fireDays.textContent =
+      "อ่านต่อเนื่องกัน " + days + " วัน (วันละ 5 นาที) · ถ้าขาดอ่านหนึ่งวัน ไฟดับและกระต่ายจะเริ่มใหม่หมด";
 
     const blooms = document.querySelectorAll(".bloom");
     const show = Math.min(days, blooms.length);
     blooms.forEach((bloom, i) => bloom.classList.toggle("bloomed", i < show));
   }
 
+  async function loadStudyLogs() {
+    studyLogs = await api("/api/study-logs");
+    renderStudyLogs();
+  }
+
   renderChart();
   renderFire();
+  loadStudyLogs();
 }
 
 // ---------- หน้า โน้ตกำลังใจ ----------
@@ -316,11 +407,14 @@ if (document.getElementById("note-form")) {
   const noteInput = document.getElementById("note-input");
   const noteBoard = document.getElementById("note-board");
 
-  noteForm.addEventListener("submit", (event) => {
+  noteForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const text = noteInput.value.trim();
     if (!text) return;
-    const note = { text, at: new Date().toISOString() };
+    const note = await api("/api/notes", {
+      method: "POST",
+      body: { text, at: new Date().toISOString() },
+    });
     notes.push(note);
     noteForm.reset();
     const empty = noteBoard.querySelector(".note-empty");
@@ -358,7 +452,13 @@ if (document.getElementById("note-form")) {
     notes.forEach((note, index) => noteBoard.appendChild(makeSticky(note, index)));
   }
 
+  async function loadNotes() {
+    notes = await api("/api/notes");
+    renderNotes();
+  }
+
   renderNotes();
+  loadNotes();
 }
 
 // ---------- หน้า งานกลุ่ม ----------
@@ -377,21 +477,41 @@ if (document.getElementById("group-form")) {
   const groupTotalBar = document.getElementById("group-total-bar");
   const groupTotalText = document.getElementById("group-total-text");
 
-  groupForm.addEventListener("submit", (event) => {
+  groupForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const title = groupTaskInput.value.trim();
     if (!title) return;
-    groupTasks.push({
-      title,
-      subject: groupSubjectInput.value.trim(),
-      detail: groupDetailInput.value.trim(),
-      owner: groupMemberInput.value.trim() || "ยังไม่ได้มอบหมาย",
-      due: groupDueInput.value,
-      steps: [],
+    const task = await api("/api/group-tasks", {
+      method: "POST",
+      body: {
+        title,
+        subject: groupSubjectInput.value.trim(),
+        detail: groupDetailInput.value.trim(),
+        owner: groupMemberInput.value.trim() || "ยังไม่ได้มอบหมาย",
+        due: groupDueInput.value,
+        steps: [],
+      },
     });
+    groupTasks.push(task);
     groupForm.reset();
     renderGroupTasks();
   });
+
+  async function saveGroupTask(task) {
+    const updated = await api("/api/group-tasks/" + task.id, {
+      method: "PUT",
+      body: {
+        title: task.title,
+        subject: task.subject,
+        detail: task.detail,
+        owner: task.owner,
+        due: task.due,
+        steps: task.steps,
+      },
+    });
+    const index = groupTasks.findIndex((entry) => entry.id === task.id);
+    if (index !== -1) groupTasks[index] = updated;
+  }
 
   function memberColorClass(name) {
     let sum = 0;
@@ -476,8 +596,9 @@ if (document.getElementById("group-form")) {
       check.type = "checkbox";
       check.checked = step.done;
       check.setAttribute("aria-label", "ติ๊กว่าขั้นตอนนี้เสร็จแล้ว");
-      check.addEventListener("change", () => {
+      check.addEventListener("change", async () => {
         step.done = check.checked;
+        await saveGroupTask(task);
         renderGroupTasks();
       });
 
@@ -492,8 +613,9 @@ if (document.getElementById("group-form")) {
       const deleteStep = document.createElement("button");
       deleteStep.textContent = "ลบ";
       deleteStep.className = "delete-btn";
-      deleteStep.addEventListener("click", () => {
+      deleteStep.addEventListener("click", async () => {
         task.steps.splice(stepIndex, 1);
+        await saveGroupTask(task);
         renderGroupTasks();
       });
 
@@ -532,8 +654,9 @@ if (document.getElementById("group-form")) {
     const deleteButton = document.createElement("button");
     deleteButton.textContent = "ลบ";
     deleteButton.className = "delete-btn";
-    deleteButton.addEventListener("click", () => {
-      groupTasks.splice(taskIndex, 1);
+    deleteButton.addEventListener("click", async () => {
+      await api("/api/group-tasks/" + task.id, { method: "DELETE" });
+      groupTasks = groupTasks.filter((entry) => entry.id !== task.id);
       renderGroupTasks();
     });
 
@@ -564,7 +687,7 @@ if (document.getElementById("group-form")) {
     addButton.textContent = "เพิ่มขั้นตอน";
 
     stepForm.append(nameWrap, ownerWrap, addButton);
-    stepForm.addEventListener("submit", (event) => {
+    stepForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       const name = nameInput.value.trim();
       if (!name) return;
@@ -573,6 +696,7 @@ if (document.getElementById("group-form")) {
         owner: ownerInput.value.trim() || "ยังไม่ได้มอบหมาย",
         done: false,
       });
+      await saveGroupTask(task);
       renderGroupTasks();
     });
 
@@ -591,7 +715,12 @@ if (document.getElementById("group-form")) {
     groupTotalText.textContent = "ความคืบหน้ารวมทั้งกลุ่ม " + total + "%";
   }
 
-  renderGroupTasks();
+  async function loadGroupTasks() {
+    groupTasks = await api("/api/group-tasks");
+    renderGroupTasks();
+  }
+
+  loadGroupTasks();
 }
 
 // ---------- หน้า เกมต่อภาพความรู้ ----------
@@ -600,7 +729,7 @@ if (document.getElementById("puzzle-board")) {
   const puzzlePictures = [
     {
       name: "ระบบสุริยะ",
-      category: "วิทยาศาสตร์",
+      categories: ["วิทยาศาสตร์", "ธรรมชาติ", "อวกาศ"],
       fact: "โลกของเราเป็นดาวเคราะห์ดวงที่ 3 นับจากดวงอาทิตย์ และใช้เวลาประมาณ 365 วันโคจรรอบดวงอาทิตย์ 1 รอบ",
       svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="ระบบสุริยะ มีดวงอาทิตย์และดาวเคราะห์">
         <rect width="360" height="240" fill="#33305e"/>
@@ -639,7 +768,7 @@ if (document.getElementById("puzzle-board")) {
     },
     {
       name: "วัฏจักรน้ำ",
-      category: "วิทยาศาสตร์",
+      categories: ["วิทยาศาสตร์", "ธรรมชาติ", "โลก"],
       fact: "น้ำในทะเลระเหยขึ้นไปเป็นเมฆ ตกลงมาเป็นฝน แล้วไหลกลับสู่ทะเล วนแบบนี้ต่อเนื่องไม่มีวันหมด",
       svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="วัฏจักรน้ำ ทะเล ไอน้ำ เมฆ ฝน และน้ำไหลกลับสู่ทะเล">
         <rect width="360" height="240" fill="#cfe9ff"/>
@@ -685,7 +814,7 @@ if (document.getElementById("puzzle-board")) {
     },
     {
       name: "ส่วนประกอบของดอกไม้",
-      category: "ธรรมชาติ",
+      categories: ["ธรรมชาติ", "พืช"],
       fact: "รากดูดน้ำและแร่ธาตุจากดิน ลำต้นส่งน้ำขึ้นไปเลี้ยงใบและดอก ส่วนใบทำแสงแดดเป็นอาหารได้เอง",
       svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="ส่วนประกอบของดอกไม้ ดอก ใบ ลำต้น ราก และดิน">
         <rect width="360" height="240" fill="#eaf6ff"/>
@@ -734,7 +863,7 @@ if (document.getElementById("puzzle-board")) {
     },
     {
       name: "สีรุ้งเจ็ดสี",
-      category: "วิทยาศาสตร์",
+      categories: ["วิทยาศาสตร์", "ธรรมชาติ", "แสงสี"],
       fact: "สีรุ้งเกิดเมื่อแสงแดดผ่านหยดน้ำในอากาศแล้วแยกออกเป็น 7 สี คือ แดง ส้ม เหลือง เขียว ฟ้า น้ำเงิน ม่วง",
       svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="สีรุ้งเจ็ดสี แดง ส้ม เหลือง เขียว ฟ้า น้ำเงิน ม่วง">
         <rect width="360" height="240" fill="#e8f4ff"/>
@@ -784,7 +913,7 @@ if (document.getElementById("puzzle-board")) {
     },
     {
       name: "วงจรชีวิตผีเสื้อ",
-      category: "ธรรมชาติ",
+      categories: ["ธรรมชาติ", "สัตว์"],
       fact: "ผีเสื้อเริ่มจากไข่ ฟักออกมาเป็นหนอนกินใบไม้จนโต แล้วเข้าดักแด้ ก่อนกลายเป็นผีเสื้อเต็มวัยและออกวางไข่ต่อ วนแบบนี้เรื่อยไป",
       svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="วงจรชีวิตผีเสื้อ ไข่ หนอน ดักแด้ ผีเสื้อ">
         <rect width="360" height="240" fill="#eaf6ff"/>
@@ -841,7 +970,7 @@ if (document.getElementById("puzzle-board")) {
     },
     {
       name: "สามสถานะของน้ำ",
-      category: "วิทยาศาสตร์",
+      categories: ["วิทยาศาสตร์", "ธรรมชาติ", "โลก"],
       fact: "น้ำมี 3 สถานะ คือ ของแข็ง (น้ำแข็ง) ของเหลว (น้ำ) และแก๊ส (ไอน้ำ) อุ่นขึ้นน้ำจะหลอมเหลวและระเหยเป็นไอ เย็นลงไอน้ำจะกลั่นตัวและแข็งตัวเป็นน้ำแข็งได้",
       svg: `<svg viewBox="0 0 360 240" preserveAspectRatio="none" role="img" aria-label="สามสถานะของน้ำ น้ำแข็ง น้ำ และไอน้ำ">
         <rect width="360" height="240" fill="#eaf6ff"/>
@@ -913,8 +1042,6 @@ if (document.getElementById("puzzle-board")) {
   const puzzlePicker = document.getElementById("puzzle-picker");
   const puzzleCategories = document.getElementById("puzzle-categories");
   const puzzleLevels = document.getElementById("puzzle-levels");
-  const puzzlePreview = document.getElementById("puzzle-preview");
-  const puzzlePreviewName = document.getElementById("puzzle-preview-name");
   const puzzleProgress = document.getElementById("puzzle-progress");
   const puzzleMovesEl = document.getElementById("puzzle-moves");
   const puzzleTimeEl = document.getElementById("puzzle-time");
@@ -927,11 +1054,15 @@ if (document.getElementById("puzzle-board")) {
   const puzzleStartBtn = document.getElementById("puzzle-start");
   const puzzleHintBtn = document.getElementById("puzzle-hint");
   const puzzleOverlayText = puzzleOverlay.innerHTML;
+  const puzzleHistory = document.getElementById("puzzle-history");
 
   function puzzleList() {
     return puzzlePictures
       .map((pic, index) => ({ pic, index }))
-      .filter((entry) => puzzleCategory === "ทั้งหมด" || entry.pic.category === puzzleCategory);
+      .filter(
+        (entry) =>
+          puzzleCategory === "ทั้งหมด" || entry.pic.categories.includes(puzzleCategory)
+      );
   }
 
   function puzzleScoreValue() {
@@ -949,11 +1080,20 @@ if (document.getElementById("puzzle-board")) {
     return puzzleOrder.filter((art, pos) => art === pos).length;
   }
 
+  function pickRandomPicture(excludeIndex) {
+    const list = puzzleList();
+    const pool = list.filter((entry) => entry.index !== excludeIndex);
+    const choices = pool.length > 0 ? pool : list;
+    return choices[Math.floor(Math.random() * choices.length)].index;
+  }
+
   function renderPuzzleCategories() {
     puzzleCategories.innerHTML = "";
     const names = ["ทั้งหมด"];
     puzzlePictures.forEach((pic) => {
-      if (!names.includes(pic.category)) names.push(pic.category);
+      pic.categories.forEach((name) => {
+        if (!names.includes(name)) names.push(name);
+      });
     });
     names.forEach((name) => {
       const button = document.createElement("button");
@@ -962,10 +1102,7 @@ if (document.getElementById("puzzle-board")) {
       button.textContent = name;
       button.addEventListener("click", () => {
         puzzleCategory = name;
-        const list = puzzleList();
-        if (!list.some((entry) => entry.index === puzzlePic)) {
-          puzzlePic = list[0].index;
-        }
+        puzzlePic = pickRandomPicture();
         renderPuzzleCategories();
         renderPuzzlePicker();
         startPuzzle();
@@ -975,6 +1112,7 @@ if (document.getElementById("puzzle-board")) {
   }
 
   function renderPuzzlePicker() {
+    if (!puzzlePicker) return;
     puzzlePicker.innerHTML = "";
     puzzleList().forEach((entry) => {
       const button = document.createElement("button");
@@ -1018,8 +1156,6 @@ if (document.getElementById("puzzle-board")) {
   }
 
   function renderPuzzleSide() {
-    puzzlePreview.innerHTML = puzzlePictures[puzzlePic].svg;
-    puzzlePreviewName.textContent = puzzlePictures[puzzlePic].name;
     const total = puzzleCols * puzzleRows;
     puzzleTimeEl.textContent = formatPuzzleTime(puzzleTime);
     puzzleProgress.textContent = puzzleCorrectCount() + "/" + total + " ชิ้น";
@@ -1115,7 +1251,8 @@ if (document.getElementById("puzzle-board")) {
     puzzleDone = true;
     stopPuzzleTimer();
     const score = puzzleScoreValue();
-    puzzleStars.textContent = score >= 800 ? "★★★" : score >= 500 ? "★★" : "★";
+    const stars = score >= 800 ? "★★★" : score >= 500 ? "★★" : "★";
+    puzzleStars.textContent = stars;
     puzzleWinStats.textContent =
       "ใช้เวลา " + formatPuzzleTime(30 * 60 - puzzleTime) +
       " · สลับ " + puzzleMoves + " ครั้ง" +
@@ -1126,7 +1263,54 @@ if (document.getElementById("puzzle-board")) {
     puzzleWin.classList.remove("show");
     void puzzleWin.offsetWidth;
     puzzleWin.classList.add("show");
+    renderPuzzleSide();
     renderPuzzleControls();
+    api("/api/puzzle-results", {
+      method: "POST",
+      body: {
+        picture: puzzlePictures[puzzlePic].name,
+        category: puzzlePictures[puzzlePic].categories.join(", "),
+        cols: puzzleCols,
+        rows: puzzleRows,
+        seconds: 30 * 60 - puzzleTime,
+        moves: puzzleMoves,
+        hints: 3 - puzzleHintsLeft,
+        score,
+        stars,
+        at: new Date().toISOString(),
+      },
+    })
+      .then(loadPuzzleHistory)
+      .catch(() => {});
+  }
+
+  function formatHistoryTime(totalSeconds) {
+    const m = Math.floor(totalSeconds / 60);
+    const s = totalSeconds % 60;
+    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+
+  async function loadPuzzleHistory() {
+    if (!puzzleHistory) return;
+    const rows = await api("/api/puzzle-results");
+    puzzleHistory.innerHTML = "";
+    if (rows.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "puzzle-history-empty";
+      empty.textContent = "ยังไม่มีประวัติการเล่น";
+      puzzleHistory.appendChild(empty);
+      return;
+    }
+    rows.slice(0, 10).forEach((record) => {
+      const row = document.createElement("div");
+      row.className = "puzzle-history-row";
+      row.textContent =
+        record.picture + " · " + record.cols + "×" + record.rows +
+        " · " + formatHistoryTime(record.seconds) +
+        " · สลับ " + record.moves + " ครั้ง" +
+        " · " + record.score + " คะแนน · " + record.stars;
+      puzzleHistory.appendChild(row);
+    });
   }
 
   puzzleBoard.addEventListener("click", (event) => {
@@ -1169,20 +1353,24 @@ if (document.getElementById("puzzle-board")) {
   puzzleStartBtn.addEventListener("click", startPuzzleGame);
   puzzleOverlay.addEventListener("click", startPuzzleGame);
   puzzleHintBtn.addEventListener("click", usePuzzleHint);
-  document.getElementById("puzzle-restart").addEventListener("click", startPuzzle);
-  document.getElementById("puzzle-again").addEventListener("click", startPuzzle);
+  document.getElementById("puzzle-restart").addEventListener("click", () => startPuzzle());
+  document.getElementById("puzzle-again").addEventListener("click", () => {
+    puzzlePic = pickRandomPicture(puzzlePic);
+    renderPuzzlePicker();
+    startPuzzle();
+  });
 
   document.getElementById("puzzle-next").addEventListener("click", () => {
-    const list = puzzleList();
-    const current = list.findIndex((entry) => entry.index === puzzlePic);
-    puzzlePic = list[(current + 1) % list.length].index;
+    puzzlePic = pickRandomPicture(puzzlePic);
     renderPuzzlePicker();
     startPuzzle();
   });
 
   renderPuzzleCategories();
   renderPuzzlePicker();
+  puzzlePic = pickRandomPicture();
   startPuzzle();
+  loadPuzzleHistory();
 }
 
 // ---------- ไอคอนประกอบเมนูและหัวข้อทุกหน้า ----------
@@ -1196,11 +1384,13 @@ const pageIcons = {
   "Homework & Exam Calendar": "calendar",
   "ตารางเรียนประจำสัปดาห์": "table",
   "Focus Room": "book",
-  "กองไฟความขยัน": "fire",
+  "กองไฟความขยัน (วันละ 5 นาที)": "fire",
   "สรุปเวลาอ่านในสัปดาห์": "chart",
   "Goal Achievement": "trophy",
   "งานกลุ่มของเรา": "people",
   "เกมต่อภาพความรู้": "puzzle",
+  "วิธีเล่นเกมจิ๊กซอว์": "book",
+  "ประวัติการเล่นล่าสุด": "chart",
 };
 
 const iconShapes = {
@@ -1245,9 +1435,11 @@ const iconShapes = {
     link.prepend(makeIcon(name, "nav-icon"));
   });
 
-  document.querySelectorAll("main h2").forEach((heading) => {
+  document.querySelectorAll("main h2, main h3, main summary").forEach((heading) => {
     const name = pageIcons[heading.textContent.trim()];
     if (!name) return;
-    heading.prepend(makeIcon(name, "h2-icon"));
+    const className =
+      heading.tagName === "H2" ? "h2-icon" : heading.tagName === "H3" ? "h3-icon" : "summary-icon";
+    heading.prepend(makeIcon(name, className));
   });
 })();
