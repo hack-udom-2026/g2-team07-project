@@ -266,19 +266,24 @@ function bytesToB64(bytes) {
 }
 
 function b64ToBytes(text) {
-  const binary = atob(text);
+  const normalized = String(text ?? "").trim().replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(padded);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return bytes;
 }
 
-async function sha256(text) {
-  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(text));
-  return bytesToB64(digest);
+function normalizePassword(password) {
+  const raw = typeof password === "string" ? password : "";
+  try {
+    return raw.normalize("NFC");
+  } catch {
+    return raw;
+  }
 }
 
-async function hashPassword(password, saltText) {
-  const salt = saltText ? b64ToBytes(saltText) : crypto.getRandomValues(new Uint8Array(16));
+async function derivePasswordHash(password, salt) {
   const key = await crypto.subtle.importKey(
     "raw",
     encoder.encode(password),
@@ -291,7 +296,58 @@ async function hashPassword(password, saltText) {
     key,
     256
   );
-  return { hash: bytesToB64(bits), salt: bytesToB64(salt) };
+  return bytesToB64(bits);
+}
+
+async function sha256(text) {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(text));
+  return bytesToB64(digest);
+}
+
+async function hashPassword(password, saltText) {
+  const salt = saltText ? b64ToBytes(saltText) : crypto.getRandomValues(new Uint8Array(16));
+  const hash = await derivePasswordHash(normalizePassword(password), salt);
+  return { hash, salt: bytesToB64(salt) };
+}
+
+function passwordCandidates(password) {
+  const raw = typeof password === "string" ? password : "";
+  const candidates = [];
+  const add = (value) => {
+    if (typeof value === "string" && value && !candidates.includes(value)) candidates.push(value);
+  };
+  const normalized = normalizePassword(raw);
+  add(normalized);
+  add(raw);
+  try {
+    add(normalized.normalize("NFD"));
+  } catch {
+    // เครื่องนี้ไม่รองรับ NFD ก็ข้ามไป
+  }
+  const trimmed = normalized.trim();
+  if (trimmed !== normalized) add(trimmed);
+  const withoutZeroWidth = normalized.replace(/[\u200B-\u200D\uFEFF]/g, "");
+  if (withoutZeroWidth !== normalized) add(withoutZeroWidth);
+  return candidates;
+}
+
+async function verifyPassword(password, saltText, expectedHash) {
+  if (!saltText || !expectedHash) return { ok: false, needsRehash: false };
+  let salt;
+  try {
+    salt = b64ToBytes(saltText);
+  } catch {
+    return { ok: false, needsRehash: false };
+  }
+  const expected = String(expectedHash).trim();
+  const normalized = normalizePassword(password);
+  for (const candidate of passwordCandidates(password)) {
+    const hash = await derivePasswordHash(candidate, salt);
+    if (safeEqual(hash, expected)) {
+      return { ok: true, needsRehash: candidate !== normalized };
+    }
+  }
+  return { ok: false, needsRehash: false };
 }
 
 function randomBase64Url(bytes = 32) {
@@ -322,7 +378,11 @@ function readCookies(req) {
 }
 
 function secureFlag(req) {
-  return req.secure || req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
+  const proto = String(req.headers["x-forwarded-proto"] || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  return req.secure || proto === "https" ? "; Secure" : "";
 }
 
 function setSessionCookie(req, res, token) {
@@ -341,7 +401,14 @@ function clearSessionCookie(req, res) {
 }
 
 function normalizeEmail(value) {
-  return clean(value).toLowerCase();
+  const raw = clean(value);
+  let normalized = raw;
+  try {
+    normalized = raw.normalize("NFC");
+  } catch {
+    normalized = raw;
+  }
+  return normalized.replace(/[\u200B-\u200D\uFEFF]/g, "").trim().toLowerCase();
 }
 
 function validEmail(email) {
@@ -412,7 +479,7 @@ async function requireAuth(req, res) {
 app.post("/api/auth/register", async (req, res) => {
   await ensureTables();
   const email = normalizeEmail(req.body?.email);
-  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  const password = normalizePassword(typeof req.body?.password === "string" ? req.body.password : "");
   const displayName = clean(req.body?.display_name) || email.split("@")[0] || "";
   const gender = normalizeGender(req.body?.gender);
   if (!validEmail(email)) return res.status(400).json({ error: "อีเมลไม่ถูกต้อง" });
@@ -426,7 +493,7 @@ app.post("/api/auth/register", async (req, res) => {
   if (!displayName || displayName.length > 60) {
     return res.status(400).json({ error: "ชื่อที่แสดงต้องมี 1-60 ตัวอักษร" });
   }
-  const existing = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first();
+  const existing = await env.DB.prepare("SELECT id FROM users WHERE lower(trim(email)) = ?").bind(email).first();
   if (existing) return res.status(409).json({ error: "อีเมลนี้สมัครสมาชิกแล้ว" });
   const { hash, salt } = await hashPassword(password);
   const now = new Date().toISOString();
@@ -455,19 +522,32 @@ app.post("/api/auth/login", async (req, res) => {
   if (!email || !password) {
     return res.status(400).json({ error: "ต้องกรอกอีเมลและรหัสผ่าน" });
   }
-  const user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  let user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  if (!user) {
+    user = await env.DB.prepare("SELECT * FROM users WHERE lower(trim(email)) = ?").bind(email).first();
+  }
   if (!user) return res.status(401).json({ error: "อีเมลหรือรหัสผ่านไม่ถูกต้อง" });
-  const { hash } = await hashPassword(password, user.password_salt);
-  if (!safeEqual(hash, user.password_hash)) {
+  const check = await verifyPassword(password, user.password_salt, user.password_hash);
+  if (!check.ok) {
     return res.status(401).json({ error: "อีเมลหรือรหัสผ่านไม่ถูกต้อง" });
+  }
+  let updatedAt = null;
+  if (check.needsRehash) {
+    const upgraded = await hashPassword(password);
+    user.password_hash = upgraded.hash;
+    user.password_salt = upgraded.salt;
+    updatedAt = new Date().toISOString();
   }
   const gender = normalizeGender(req.body?.gender);
   if (gender && gender !== user.gender) {
     user.gender = gender;
+    updatedAt = updatedAt || new Date().toISOString();
+  }
+  if (updatedAt) {
     await env.DB.prepare(
-      "UPDATE users SET gender = ?, updated_at = ? WHERE id = ?"
+      "UPDATE users SET password_hash = ?, password_salt = ?, gender = ?, updated_at = ? WHERE id = ?"
     )
-      .bind(gender, new Date().toISOString(), user.id)
+      .bind(user.password_hash, user.password_salt, user.gender || "", updatedAt, user.id)
       .run();
   }
   await createSession(req, res, user.id);
@@ -495,7 +575,10 @@ app.post("/api/auth/forgot-password", async (req, res) => {
   await ensureTables();
   const email = normalizeEmail(req.body?.email);
   if (!validEmail(email)) return res.status(400).json({ error: "อีเมลไม่ถูกต้อง" });
-  const user = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first();
+  let user = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first();
+  if (!user) {
+    user = await env.DB.prepare("SELECT id FROM users WHERE lower(trim(email)) = ?").bind(email).first();
+  }
   const genericMessage = "ถ้ามีอีเมลนี้ในระบบ ระบบได้สร้างรหัสสำหรับตั้งรหัสผ่านใหม่แล้ว";
   if (!user) return res.json({ message: genericMessage });
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
@@ -520,7 +603,7 @@ app.post("/api/auth/reset-password", async (req, res) => {
   await ensureTables();
   const email = normalizeEmail(req.body?.email);
   const code = clean(req.body?.code);
-  const newPassword = typeof req.body?.new_password === "string" ? req.body.new_password : "";
+  const newPassword = normalizePassword(typeof req.body?.new_password === "string" ? req.body.new_password : "");
   if (!validEmail(email)) return res.status(400).json({ error: "อีเมลไม่ถูกต้อง" });
   if (!/^\d{6}$/.test(code)) return res.status(400).json({ error: "รหัสต้องเป็นตัวเลข 6 หลัก" });
   if (newPassword.length < 8) {
@@ -529,7 +612,10 @@ app.post("/api/auth/reset-password", async (req, res) => {
   if (newPassword.length > 128) {
     return res.status(400).json({ error: "รหัสผ่านยาวเกินไป" });
   }
-  const user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  let user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  if (!user) {
+    user = await env.DB.prepare("SELECT * FROM users WHERE lower(trim(email)) = ?").bind(email).first();
+  }
   if (!user) return res.status(400).json({ error: "รหัสไม่ถูกต้องหรือหมดอายุ" });
   const reset = await env.DB.prepare(
     "SELECT * FROM password_resets WHERE user_id = ? AND used = 0 ORDER BY id DESC LIMIT 1"
@@ -616,15 +702,15 @@ app.put("/api/profile/password", async (req, res) => {
   const auth = await requireAuth(req, res);
   if (!auth) return;
   const currentPassword = typeof req.body?.current_password === "string" ? req.body.current_password : "";
-  const newPassword = typeof req.body?.new_password === "string" ? req.body.new_password : "";
+  const newPassword = normalizePassword(typeof req.body?.new_password === "string" ? req.body.new_password : "");
   if (newPassword.length < 8) {
     return res.status(400).json({ error: "รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร" });
   }
   if (newPassword.length > 128) {
     return res.status(400).json({ error: "รหัสผ่านยาวเกินไป" });
   }
-  const currentHash = await hashPassword(currentPassword, auth.user.password_salt);
-  if (!safeEqual(currentHash.hash, auth.user.password_hash)) {
+  const currentCheck = await verifyPassword(currentPassword, auth.user.password_salt, auth.user.password_hash);
+  if (!currentCheck.ok) {
     return res.status(400).json({ error: "รหัสผ่านปัจจุบันไม่ถูกต้อง" });
   }
   const next = await hashPassword(newPassword);
@@ -1209,6 +1295,9 @@ function gardenPublicSnapshot(ownerId, name, state, hearts) {
   const currentGarden = typeof safe.currentGarden === "string" ? safe.currentGarden : "pastel";
   const tilesMap = safe.gardenTiles && typeof safe.gardenTiles === "object" ? safe.gardenTiles : {};
   const currentTiles = tilesMap[currentGarden] && typeof tilesMap[currentGarden] === "object" ? tilesMap[currentGarden] : {};
+  const placedDecor = Array.isArray(safe.placedDecor)
+    ? safe.placedDecor.filter((entry) => !entry || !entry.gardenId || entry.gardenId === currentGarden)
+    : [];
   return {
     id: ownerId,
     display_name: name,
@@ -1217,7 +1306,7 @@ function gardenPublicSnapshot(ownerId, name, state, hearts) {
     currentGarden,
     unlockedGardens: Array.isArray(safe.unlockedGardens) ? safe.unlockedGardens : ["pastel"],
     tiles: currentTiles,
-    placedDecor: Array.isArray(safe.placedDecor) ? safe.placedDecor : [],
+    placedDecor,
     hearts,
   };
 }
@@ -1364,7 +1453,7 @@ app.put("/api/garden-state", async (req, res) => {
     return res.status(400).json({ error: "ข้อมูลสวนไม่ถูกต้อง" });
   }
   const text = JSON.stringify(state);
-  if (text.length > 60000) {
+  if (text.length > 250000) {
     return res.status(400).json({ error: "ข้อมูลสวนใหญ่เกินไป" });
   }
   const now = new Date().toISOString();

@@ -41,6 +41,10 @@
     <section id="cafe-welcome" class="cafe-welcome">
       <div class="cafe-mascot-wrap">
         <div class="cafe-mascot" aria-hidden="true">☕</div>
+        <span class="cafe-float cafe-float-1" aria-hidden="true">🧁</span>
+        <span class="cafe-float cafe-float-2" aria-hidden="true">🍓</span>
+        <span class="cafe-float cafe-float-3" aria-hidden="true">🫖</span>
+        <span class="cafe-float cafe-float-4" aria-hidden="true">✨</span>
         <span class="cafe-mascot-spark spark-1" aria-hidden="true">✦</span>
         <span class="cafe-mascot-spark spark-2" aria-hidden="true">✧</span>
       </div>
@@ -92,10 +96,34 @@
         <button type="button" id="cafe-open-settings" class="cafe-action-btn">⚙️ ตั้งค่า</button>
       </div>
 
+      <section class="cafe-section cafe-interior-section">
+        <div class="cafe-section-head">
+          <h3>มุมภายในร้าน</h3>
+          <button type="button" id="cafe-toggle-decor" class="cafe-mini-btn">🛠️ จัดโซนของตกแต่ง</button>
+        </div>
+        <div id="cafe-interior" class="cafe-interior cafe-theme-cream cafe-color-pink">
+          <div class="cafe-int-window" aria-hidden="true"></div>
+          <div class="cafe-int-door" aria-hidden="true"><span class="cafe-int-door-knob"></span></div>
+          <div class="cafe-int-board" aria-hidden="true">MENU<br><span>☕ 🧋 🍰</span></div>
+          <div class="cafe-int-shelf" aria-hidden="true">🍰</div>
+          <div class="cafe-int-counter" aria-hidden="true">
+            <span class="cafe-int-machine">☕</span>
+            <span class="cafe-int-register">🧾</span>
+          </div>
+          <div class="cafe-int-table" aria-hidden="true">🪑</div>
+          <div id="cafe-interior-staff" class="cafe-interior-staff" aria-hidden="true"></div>
+          <div id="cafe-interior-slots" class="cafe-interior-slots"></div>
+          <div id="cafe-customer-avatar" class="cafe-customer-avatar" hidden>🐰</div>
+          <div id="cafe-customer-bubble" class="cafe-customer-bubble" hidden></div>
+        </div>
+        <div id="cafe-decor-tray" class="cafe-decor-tray" hidden></div>
+        <p id="cafe-interior-hint" class="cafe-interior-hint">ลูกค้าจะเดินเข้าทางประตูด้านซ้าย แล้วมายืนรอที่เคาน์เตอร์</p>
+      </section>
+
       <section class="cafe-section cafe-order-section">
         <div class="cafe-section-head">
           <h3>ออเดอร์ลูกค้า</h3>
-          <button type="button" id="cafe-new-order" class="cafe-mini-btn">ออเดอร์ใหม่</button>
+          <button type="button" id="cafe-new-order" class="cafe-mini-btn">เปิดรับลูกค้า</button>
         </div>
         <div id="cafe-order" class="cafe-order"></div>
         <div class="cafe-tray">
@@ -105,8 +133,42 @@
         <p id="cafe-message" class="cafe-message" role="status" aria-live="polite"></p>
       </section>
 
+      <section id="cafe-prep" class="cafe-section cafe-prep" hidden>
+        <div class="cafe-prep-head">
+          <div>
+            <span class="cafe-prep-kicker">โซนทำอาหาร</span>
+            <h3 id="cafe-prep-title">กำลังทำ...</h3>
+          </div>
+          <button type="button" class="cafe-mini-btn" data-cafe-action="prep-close">ปิด</button>
+        </div>
+        <p id="cafe-prep-order-hint" class="cafe-prep-order-hint"></p>
+        <div class="cafe-prep-step">
+          <p class="cafe-prep-step-title">1. เลือกภาชนะ</p>
+          <div id="cafe-prep-container" class="cafe-prep-options"></div>
+        </div>
+        <div class="cafe-prep-step">
+          <p class="cafe-prep-step-title">2. เลือกส่วนผสมตามสูตร</p>
+          <div id="cafe-prep-ingredients" class="cafe-prep-options"></div>
+        </div>
+        <div class="cafe-prep-step">
+          <p class="cafe-prep-step-title">3. เลือกปริมาณส่วนผสม</p>
+          <div id="cafe-prep-quantity" class="cafe-prep-options"></div>
+        </div>
+        <div class="cafe-prep-step">
+          <p class="cafe-prep-step-title">4. เพิ่มท็อปปิงและตกแต่งเมนู</p>
+          <div id="cafe-prep-topping" class="cafe-prep-options"></div>
+        </div>
+        <details class="cafe-recipe">
+          <summary>📖 ดูสูตรของเมนูนี้</summary>
+          <p id="cafe-recipe-text"></p>
+        </details>
+        <div class="cafe-prep-actions">
+          <button type="button" id="cafe-prep-finish" class="cafe-serve-btn" data-cafe-action="prep-finish">✅ เสร็จแล้ว วางในถาด</button>
+        </div>
+      </section>
+
       <section class="cafe-section">
-        <h3>ชงเครื่องดื่มและขนม</h3>
+        <h3>โซนชงเครื่องดื่มและเบเกอรี่</h3>
         <div id="cafe-stations" class="cafe-stations"></div>
       </section>
 
@@ -141,13 +203,20 @@
   <div id="cafe-guide-modal" class="cafe-modal" role="dialog" aria-modal="true" aria-labelledby="cafe-guide-title" hidden>
     <div class="cafe-modal-panel cafe-guide-panel">
       <div class="cafe-modal-head">
-        <div class="cafe-mascot cafe-mascot-small" aria-hidden="true">☕</div>
         <h3 id="cafe-guide-title">How to Play – วิธีการเล่น Mini Café</h3>
         <button type="button" class="cafe-modal-close" data-cafe-close="cafe-guide-modal" aria-label="ปิด">✕</button>
+      </div>
+      <div class="cafe-guide-hero">
+        <div class="cafe-mascot cafe-mascot-guide" aria-hidden="true">☕</div>
+        <div class="cafe-guide-bubble">
+          <strong>โมจิ · บาริสต้าน้อยผู้ช่วยแนะนำ</strong>
+          <p id="cafe-guide-speech">สวัสดี! ฉันจะพาดูวิธีเล่น Mini Café ทีละขั้นเองนะ</p>
+        </div>
       </div>
       <div id="cafe-guide-tabs" class="cafe-guide-tabs" role="tablist"></div>
       <div id="cafe-guide-content" class="cafe-guide-content"></div>
       <div class="cafe-modal-actions">
+        <button type="button" id="cafe-guide-replay-tutorial" class="cafe-secondary-btn">เริ่มสอนเล่นอีกครั้ง</button>
         <button type="button" class="cafe-primary-btn" data-cafe-close="cafe-guide-modal">เข้าใจแล้ว</button>
       </div>
     </div>
@@ -254,6 +323,7 @@
       <div class="cafe-mascot cafe-mascot-tutorial" aria-hidden="true">☕</div>
       <div class="cafe-tutorial-body">
         <span id="cafe-tutorial-progress" class="cafe-tutorial-progress"></span>
+        <div id="cafe-tutorial-dots" class="cafe-tutorial-dots" aria-hidden="true"></div>
         <h4 id="cafe-tutorial-title"></h4>
         <p id="cafe-tutorial-text"></p>
         <div class="cafe-tutorial-actions">

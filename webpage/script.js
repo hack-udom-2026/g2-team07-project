@@ -324,6 +324,413 @@ async function api(url, options = {}) {
   return response.json();
 }
 
+// ---------- แจ้งเตือนผ่านโทรศัพท์เมื่อใกล้ถึงกำหนดส่งงานหรือวันสอบ ----------
+
+const StudyNotify = (() => {
+  const SETTING_KEY = "studymate_notify_enabled";
+  const NOTIFY_CACHE = "studymate-notify-state";
+  const REMIND_DAYS = 3;
+  const PERIODIC_TAG = "studymate-due-reminders";
+  let registration = null;
+  let currentHomeworks = [];
+  let queue = Promise.resolve();
+  let refreshAt = 0;
+
+  function localDateStr(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  function daysUntil(dateStr) {
+    if (!dateStr) return NaN;
+    const date = new Date(dateStr + "T00:00:00");
+    if (Number.isNaN(date.getTime())) return NaN;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.round((date - today) / 86400000);
+  }
+
+  function thaiDate(dateStr) {
+    const date = new Date(dateStr + "T00:00:00");
+    if (Number.isNaN(date.getTime())) return dateStr;
+    return date.toLocaleDateString("th-TH", { day: "numeric", month: "short" });
+  }
+
+  function supported() {
+    return "Notification" in window && "serviceWorker" in navigator;
+  }
+
+  function settingEnabled() {
+    try {
+      return localStorage.getItem(SETTING_KEY) !== "false";
+    } catch {
+      return true;
+    }
+  }
+
+  function isEnabled() {
+    return supported() && Notification.permission === "granted" && settingEnabled();
+  }
+
+  function setSetting(value) {
+    try {
+      localStorage.setItem(SETTING_KEY, value ? "true" : "false");
+    } catch {
+      // เก็บค่าไม่ได้ก็ยังใช้การแจ้งเตือนได้ชั่วคราว
+    }
+  }
+
+  function stateUrl() {
+    return new URL("./__studymate-notify-state", location.href).href;
+  }
+
+  async function readState() {
+    try {
+      if (!("caches" in window)) {
+        const raw = localStorage.getItem("studymate_notify_state");
+        const data = raw ? JSON.parse(raw) : {};
+        return data && typeof data === "object" ? data : {};
+      }
+      const cache = await caches.open(NOTIFY_CACHE);
+      const response = await cache.match(stateUrl());
+      if (!response) return {};
+      const data = await response.json();
+      return data && typeof data === "object" ? data : {};
+    } catch {
+      return {};
+    }
+  }
+
+  async function writeState(state) {
+    try {
+      if ("caches" in window) {
+        const cache = await caches.open(NOTIFY_CACHE);
+        await cache.put(
+          stateUrl(),
+          new Response(JSON.stringify(state), { headers: { "Content-Type": "application/json" } })
+        );
+      } else {
+        localStorage.setItem("studymate_notify_state", JSON.stringify(state));
+      }
+    } catch {
+      // ถ้าเก็บสถานะไม่ได้ ระบบจะเตือนซ้ำได้แต่ไม่พัง
+    }
+  }
+
+  function buildReminders(homeworks) {
+    const reminders = [];
+    const list = Array.isArray(homeworks) ? homeworks : [];
+    list.forEach((item) => {
+      if (!item || typeof item !== "object") return;
+      const titleText = String(item.title || "การบ้าน").trim() || "การบ้าน";
+      const fields = [
+        { kind: "due", label: "ส่งงาน", date: typeof item.due === "string" ? item.due.trim() : "" },
+        { kind: "exam", label: "สอบ", date: typeof item.exam === "string" ? item.exam.trim() : "" },
+      ];
+      fields.forEach(({ kind, label, date }) => {
+        if (!date) return;
+        const left = daysUntil(date);
+        if (!Number.isFinite(left) || left < 0 || left > REMIND_DAYS) return;
+        const icon = kind === "exam" ? "📚" : "⏰";
+        const title = left === 0
+          ? `${icon} ${label}วันนี้! ${titleText}`
+          : `${icon} ${label}อีก ${left} วัน: ${titleText}`;
+        const body = kind === "exam"
+          ? left === 0
+            ? `ถึงวันสอบของ "${titleText}" วันนี้ (${thaiDate(date)}) สู้ ๆ นะ`
+            : `เหลืออีก ${left} วันจะถึงวันสอบ (${thaiDate(date)}) เตรียมตัวไว้เลย`
+          : left === 0
+            ? `ถึงกำหนดส่ง "${titleText}" วันนี้ (${thaiDate(date)}) อย่าลืมส่งงานนะ`
+            : `เหลืออีก ${left} วันจะถึงกำหนดส่ง (${thaiDate(date)}) เตรียมตัวไว้เลย`;
+        reminders.push({
+          key: `homework-${item.id}-${kind}-${date}`,
+          title,
+          body,
+          tag: `studymate-homework-${item.id}-${kind}`,
+          urgent: left === 0,
+        });
+      });
+    });
+    return reminders;
+  }
+
+  async function getRegistration() {
+    if (registration) return registration;
+    if (!("serviceWorker" in navigator)) return null;
+    try {
+      const readyPromise = navigator.serviceWorker.ready;
+      const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 5000));
+      const reg = await Promise.race([readyPromise, timeout]);
+      if (reg) registration = reg;
+      return reg;
+    } catch {
+      return null;
+    }
+  }
+
+  async function show(title, options) {
+    const reg = await getRegistration();
+    if (reg && typeof reg.showNotification === "function") {
+      await reg.showNotification(title, options);
+      return;
+    }
+    if ("Notification" in window && Notification.permission === "granted") {
+      const notification = new Notification(title, options);
+      notification.onclick = () => {
+        window.focus();
+        notification.close();
+      };
+      return;
+    }
+    throw new Error("notification unavailable");
+  }
+
+  function deviceHint() {
+    const ua = navigator.userAgent || "";
+    const isIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const standalone =
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      navigator.standalone === true;
+    if (isIos && !standalone) {
+      return "บน iPhone/iPad ให้กดแชร์ → เพิ่มไปที่หน้าจอโฮม แล้วเปิดแอปจากไอคอนเพื่อรับแจ้งเตือน";
+    }
+    return "";
+  }
+
+  function updateUI(homeworks) {
+    const panel = document.getElementById("notify-panel");
+    if (!panel) return;
+    const status = document.getElementById("notify-status");
+    const button = document.getElementById("notify-enable");
+    const testButton = document.getElementById("notify-test");
+    const hint = document.getElementById("notify-hint");
+    if (!status || !button) return;
+    const canNotify = supported();
+    let hintText = deviceHint();
+
+    if (!canNotify) {
+      status.textContent = "อุปกรณ์หรือเบราว์เซอร์นี้ยังไม่รองรับการแจ้งเตือนจากเว็บ";
+      button.hidden = true;
+      if (testButton) testButton.hidden = true;
+    } else if (Notification.permission === "denied") {
+      status.textContent = "การแจ้งเตือนถูกปิดอยู่ในเบราว์เซอร์";
+      button.hidden = true;
+      if (testButton) testButton.hidden = true;
+      hintText = "เปิดสิทธิ์การแจ้งเตือนของ StudyMate ในตั้งค่าโทรศัพท์หรือเบราว์เซอร์ แล้วกลับมาเปิดหน้านี้ใหม่";
+    } else if (Notification.permission === "granted" && settingEnabled()) {
+      const count = buildReminders(homeworks).length;
+      status.textContent = "เปิดแจ้งเตือนผ่านโทรศัพท์แล้ว ระบบจะเตือนล่วงหน้า 3 วันทุกวันจนถึงวันส่งงานหรือวันสอบ";
+      button.hidden = false;
+      button.textContent = "ปิดแจ้งเตือน";
+      button.classList.add("is-on");
+      button.setAttribute("aria-pressed", "true");
+      if (testButton) testButton.hidden = false;
+      const upcoming = count > 0
+        ? `ตอนนี้มี ${count} รายการที่ต้องเตือนภายใน 3 วัน`
+        : "ยังไม่มีงานหรือวันสอบที่ใกล้ถึงกำหนดภายใน 3 วัน";
+      hintText = [upcoming, hintText].filter(Boolean).join(" · ");
+    } else {
+      status.textContent = "เปิดแจ้งเตือนเพื่อให้ระบบเตือนล่วงหน้า 3 วัน ทุกวันจนถึงวันส่งงานหรือวันสอบ";
+      button.hidden = false;
+      button.textContent = "เปิดแจ้งเตือน";
+      button.classList.remove("is-on");
+      button.setAttribute("aria-pressed", "false");
+      if (testButton) testButton.hidden = true;
+    }
+
+    if (hint) {
+      hint.hidden = !hintText;
+      hint.textContent = hintText;
+    }
+  }
+
+  async function registerPeriodic() {
+    const reg = await getRegistration();
+    if (!reg || !("periodicSync" in reg)) return false;
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        try {
+          const status = await navigator.permissions.query({ name: "periodic-background-sync" });
+          if (status && status.state === "denied") return false;
+        } catch {
+          // บางเบราว์เซอร์ไม่รองรับการตรวจ permission นี้
+        }
+      }
+      await reg.periodicSync.register(PERIODIC_TAG, { minInterval: 6 * 60 * 60 * 1000 });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function unregisterPeriodic() {
+    const reg = await getRegistration();
+    if (!reg || !("periodicSync" in reg)) return;
+    try {
+      await reg.periodicSync.unregister(PERIODIC_TAG);
+    } catch {
+      // ไม่มี registration ก็ไม่เป็นไร
+    }
+  }
+
+  async function runSchedule(homeworks) {
+    updateUI(homeworks);
+    if (!isEnabled()) return [];
+    const today = localDateStr();
+    const reminders = buildReminders(homeworks);
+    if (!reminders.length) return [];
+    const state = await readState();
+    const delivered = [];
+    const iconUrl = new URL("./icons/icon-192.png", location.href).href;
+    const targetUrl = new URL("./home.html", location.href).href;
+    for (const reminder of reminders) {
+      if (state[reminder.key] === today) continue;
+      try {
+        await show(reminder.title, {
+          body: reminder.body,
+          icon: iconUrl,
+          badge: iconUrl,
+          tag: reminder.tag,
+          renotify: true,
+          vibrate: reminder.urgent ? [220, 100, 220, 100, 220] : [180, 90, 180],
+          data: { url: targetUrl },
+        });
+        state[reminder.key] = today;
+        delivered.push(reminder);
+      } catch {
+        // ถ้าส่งไม่ได้ будетลองใหม่ครั้งถัดไป
+      }
+    }
+    if (delivered.length) {
+      const pruned = {};
+      Object.keys(state).forEach((key) => {
+        if (state[key] === today) pruned[key] = state[key];
+      });
+      await writeState(pruned);
+    }
+    return delivered;
+  }
+
+  function schedule(homeworks) {
+    if (Array.isArray(homeworks)) currentHomeworks = homeworks;
+    queue = queue.then(() => runSchedule(currentHomeworks)).catch(() => {});
+    return queue;
+  }
+
+  function setHomeworks(homeworks) {
+    currentHomeworks = Array.isArray(homeworks) ? homeworks : [];
+    return schedule(currentHomeworks);
+  }
+
+  async function refreshFromServer(force = false) {
+    if (!isEnabled()) {
+      updateUI(currentHomeworks);
+      return [];
+    }
+    const now = Date.now();
+    if (!force && now - refreshAt < 10 * 60 * 1000 && currentHomeworks.length) {
+      return schedule(currentHomeworks);
+    }
+    refreshAt = now;
+    try {
+      const items = await api("/api/homeworks");
+      currentHomeworks = Array.isArray(items) ? items : [];
+      return schedule(currentHomeworks);
+    } catch {
+      updateUI(currentHomeworks);
+      return [];
+    }
+  }
+
+  async function toggleEnabled() {
+    if (!supported()) {
+      updateUI(currentHomeworks);
+      return;
+    }
+    if (Notification.permission === "granted" && settingEnabled()) {
+      setSetting(false);
+      await unregisterPeriodic();
+      updateUI(currentHomeworks);
+      return;
+    }
+    if (Notification.permission === "denied") {
+      updateUI(currentHomeworks);
+      return;
+    }
+    let permission = Notification.permission;
+    try {
+      permission = await Notification.requestPermission();
+    } catch {
+      permission = Notification.permission;
+    }
+    if (permission === "granted") {
+      setSetting(true);
+      await registerPeriodic();
+      await schedule(currentHomeworks);
+    }
+    updateUI(currentHomeworks);
+  }
+
+  async function sendTest() {
+    if (!isEnabled()) return false;
+    const iconUrl = new URL("./icons/icon-192.png", location.href).href;
+    try {
+      await show("🔔 ทดสอบแจ้งเตือน StudyMate", {
+        body: "ระบบแจ้งเตือนผ่านโทรศัพท์พร้อมทำงานแล้ว จะเตือนงานและวันสอบล่วงหน้า 3 วันทุกวันนะ",
+        icon: iconUrl,
+        badge: iconUrl,
+        tag: "studymate-test",
+        renotify: true,
+        vibrate: [180, 90, 180],
+        data: { url: new URL("./home.html", location.href).href },
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function init() {
+    updateUI(currentHomeworks);
+    const button = document.getElementById("notify-enable");
+    if (button) button.addEventListener("click", toggleEnabled);
+    const testButton = document.getElementById("notify-test");
+    if (testButton) {
+      testButton.addEventListener("click", async () => {
+        const ok = await sendTest();
+        const hint = document.getElementById("notify-hint");
+        if (hint) {
+          hint.hidden = false;
+          hint.textContent = ok
+            ? "ส่งการทดสอบแจ้งเตือนแล้ว ลองดูบนโทรศัพท์หรือคอมพิวเตอร์ของคุณ"
+            : "ส่งแจ้งเตือนไม่สำเร็จ ลองเปิดสิทธิ์การแจ้งเตือนอีกครั้ง";
+        }
+        if (ok) setTimeout(() => updateUI(currentHomeworks), 5000);
+      });
+    }
+    if (isEnabled()) {
+      registerPeriodic();
+      if (!document.getElementById("add-form")) refreshFromServer(true);
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible" || !isEnabled()) return;
+      if (document.getElementById("add-form")) schedule(currentHomeworks);
+      else refreshFromServer();
+    });
+    setInterval(() => {
+      if (document.visibilityState !== "visible" || !isEnabled()) return;
+      if (document.getElementById("add-form")) schedule(currentHomeworks);
+      else refreshFromServer();
+    }, 30 * 60 * 1000);
+  }
+
+  return { init, setHomeworks, schedule, refreshFromServer, isEnabled, buildReminders };
+})();
+
+StudyNotify.init();
+
 function hashText(text) {
   let hash = 2166136261;
   for (let i = 0; i < text.length; i++) {
@@ -1080,14 +1487,12 @@ if (document.getElementById("login-form")) {
     const email = document.getElementById("login-email").value.trim();
     const password = document.getElementById("login-password").value;
     const genderInput = loginForm.querySelector('input[name="login-gender"]:checked');
-    if (!genderInput) {
-      showAuthMessage(message, "กรุณาเลือกเพศก่อนเข้าสู่ระบบ", "error");
-      return;
-    }
+    const body = { email, password };
+    if (genderInput) body.gender = genderInput.value;
     try {
       await api("/api/auth/login", {
         method: "POST",
-        body: { email, password, gender: genderInput.value },
+        body,
       });
       window.location.href = "home.html";
     } catch (error) {
@@ -1409,6 +1814,7 @@ if (document.getElementById("add-form")) {
     homeworks.push(item);
     form.reset();
     renderHomeworks();
+    StudyNotify.setHomeworks(homeworks);
   });
 
   function renderHomeworks() {
@@ -1437,6 +1843,7 @@ if (document.getElementById("add-form")) {
         await api("/api/homeworks/" + item.id, { method: "DELETE" });
         homeworks = homeworks.filter((entry) => entry.id !== item.id);
         renderHomeworks();
+        StudyNotify.setHomeworks(homeworks);
       });
       row.appendChild(deleteButton);
 
@@ -1447,6 +1854,7 @@ if (document.getElementById("add-form")) {
   async function loadHomeworks() {
     homeworks = await api("/api/homeworks");
     renderHomeworks();
+    StudyNotify.setHomeworks(homeworks);
   }
 
   loadHomeworks();
@@ -3757,18 +4165,44 @@ if (false && document.getElementById("cafe-game")) {
 // ---------- หน้าเกม Mini Cafe ----------
 
 if (document.getElementById("cafe-game")) {
+  const CAFE_ORDER_TIME_SECONDS = 120;
   const CAFE_MENU = [
-    { id: "thaiTea", name: "ชาไทย", kind: "drink", icon: "🧋", price: 22, unlock: 0, level: 1, desc: "หวานมันกลมกล่อม" },
-    { id: "latte", name: "ลาเต้", kind: "drink", icon: "☕", price: 24, unlock: 0, level: 1, desc: "กาแฟนมละมุน" },
-    { id: "cookie", name: "คุกกี้เนย", kind: "dessert", icon: "🍪", price: 18, unlock: 0, level: 1, desc: "กรอบหอมเนย" },
-    { id: "matcha", name: "ชาเขียว", kind: "drink", icon: "🍵", price: 26, unlock: 28, level: 2, desc: "ชาเขียวมัทฉะ" },
-    { id: "lemonTea", name: "ชามะนาว", kind: "drink", icon: "🍋", price: 24, unlock: 24, level: 2, desc: "เปรี้ยวสดชื่น" },
-    { id: "americano", name: "อเมริกาโน่", kind: "drink", icon: "☕", price: 25, unlock: 32, level: 3, desc: "กาแฟดำเข้ม" },
-    { id: "croissant", name: "ครัวซองต์", kind: "dessert", icon: "🥐", price: 24, unlock: 26, level: 2, desc: "กรอบนอกนุ่มใน" },
-    { id: "pudding", name: "พุดดิ้งนม", kind: "dessert", icon: "🍮", price: 26, unlock: 32, level: 3, desc: "นุ่มละมุน" },
-    { id: "brownie", name: "บราวนี่", kind: "dessert", icon: "🍫", price: 28, unlock: 36, level: 4, desc: "ช็อกโกแลตเข้มข้น" },
-    { id: "cupcake", name: "คัพเค้ก", kind: "dessert", icon: "🧁", price: 30, unlock: 40, level: 5, desc: "ครีมนุ่มหวาน" },
+    { id: "thaiTea", name: "ชาไทย", kind: "drink", icon: "🧋", price: 22, unlock: 0, level: 1, desc: "หวานมันกลมกล่อม", recipe: { container: "cold", ingredients: ["ชาไทย", "นมข้น"], quantity: "normal", topping: "pearl" } },
+    { id: "latte", name: "ลาเต้", kind: "drink", icon: "☕", price: 24, unlock: 0, level: 1, desc: "กาแฟนมละมุน", recipe: { container: "hot", ingredients: ["กาแฟ", "นมสด"], quantity: "normal", topping: "cream" } },
+    { id: "cookie", name: "คุกกี้เนย", kind: "dessert", icon: "🍪", price: 18, unlock: 0, level: 1, desc: "กรอบหอมเนย", recipe: { container: "plate", ingredients: ["แป้งคุกกี้", "เนย"], quantity: "normal", topping: "none" } },
+    { id: "matcha", name: "ชาเขียว", kind: "drink", icon: "🍵", price: 26, unlock: 28, level: 2, desc: "ชาเขียวมัทฉะ", recipe: { container: "cold", ingredients: ["ชาเขียว", "นมสด"], quantity: "less", topping: "pearl" } },
+    { id: "lemonTea", name: "ชามะนาว", kind: "drink", icon: "🍋", price: 24, unlock: 24, level: 2, desc: "เปรี้ยวสดชื่น", recipe: { container: "glass", ingredients: ["ชาไทย", "มะนาว"], quantity: "less", topping: "none" } },
+    { id: "americano", name: "อเมริกาโน่", kind: "drink", icon: "☕", price: 25, unlock: 32, level: 3, desc: "กาแฟดำเข้ม", recipe: { container: "hot", ingredients: ["กาแฟ", "น้ำเชื่อม"], quantity: "less", topping: "none" } },
+    { id: "croissant", name: "ครัวซองต์", kind: "dessert", icon: "🥐", price: 24, unlock: 26, level: 2, desc: "กรอบนอกนุ่มใน", recipe: { container: "plate", ingredients: ["แป้งครัวซองต์", "เนย"], quantity: "normal", topping: "none" } },
+    { id: "pudding", name: "พุดดิ้งนม", kind: "dessert", icon: "🍮", price: 26, unlock: 32, level: 3, desc: "นุ่มละมุน", recipe: { container: "box", ingredients: ["นมสด", "ไข่"], quantity: "less", topping: "caramel" } },
+    { id: "brownie", name: "บราวนี่", kind: "dessert", icon: "🍫", price: 28, unlock: 36, level: 4, desc: "ช็อกโกแลตเข้มข้น", recipe: { container: "tray", ingredients: ["ผงโกโก้", "เนย"], quantity: "more", topping: "choco" } },
+    { id: "cupcake", name: "คัพเค้ก", kind: "dessert", icon: "🧁", price: 30, unlock: 40, level: 5, desc: "ครีมนุ่มหวาน", recipe: { container: "plate", ingredients: ["แป้งเค้ก", "วิปครีม"], quantity: "normal", topping: "fruit" } },
   ];
+  const CAFE_INGREDIENT_POOL = {
+    drink: ["ชาไทย", "กาแฟ", "นมสด", "นมข้น", "ชาเขียว", "มะนาว", "น้ำเชื่อม", "วิปครีม"],
+    dessert: ["แป้งคุกกี้", "เนย", "นมสด", "ไข่", "ผงโกโก้", "แป้งครัวซองต์", "แป้งเค้ก", "วิปครีม"],
+  };
+  const CAFE_PREP_OPTIONS = {
+    drink: {
+      containers: [{ id: "hot", label: "แก้วร้อน", icon: "☕" }, { id: "cold", label: "แก้วเย็น", icon: "🥤" }, { id: "glass", label: "แก้วใส", icon: "🍹" }],
+      quantities: [{ id: "less", label: "หวานน้อย", icon: "🍬" }, { id: "normal", label: "หวานปกติ", icon: "🍬" }, { id: "more", label: "หวานมาก", icon: "🍬" }],
+      toppings: [{ id: "none", label: "ไม่ใส่ท็อปปิง", icon: "🚫" }, { id: "pearl", label: "ไข่มุก", icon: "🟤" }, { id: "cream", label: "วิปครีม", icon: "☁️" }, { id: "caramel", label: "ซอสคาราเมล", icon: "🍯" }],
+    },
+    dessert: {
+      containers: [{ id: "plate", label: "จานหวาน", icon: "🍽️" }, { id: "box", label: "กล่องขนม", icon: "📦" }, { id: "tray", label: "ถาดไม้", icon: "🪵" }],
+      quantities: [{ id: "less", label: "ชิ้นเล็ก", icon: "📏" }, { id: "normal", label: "ขนาดปกติ", icon: "📏" }, { id: "more", label: "ชิ้นใหญ่", icon: "📏" }],
+      toppings: [{ id: "none", label: "ไม่ตกแต่งเพิ่ม", icon: "🚫" }, { id: "cream", label: "วิปครีม", icon: "☁️" }, { id: "caramel", label: "ซอสคาราเมล", icon: "🍯" }, { id: "choco", label: "ซอสช็อกโกแลต", icon: "🍫" }, { id: "fruit", label: "ผลไม้สด", icon: "🍓" }],
+    },
+  };
+  const CAFE_DECOR_SLOTS = [
+    { id: "wall-left", label: "ผนังซ้าย" },
+    { id: "wall-right", label: "ผนังขวา" },
+    { id: "corner", label: "มุมร้าน" },
+    { id: "floor", label: "พื้นกลางร้าน" },
+    { id: "table", label: "โต๊ะลูกค้า" },
+    { id: "counter", label: "เคาน์เตอร์" },
+  ];
+  const CAFE_DECOR_DEFAULT_SLOT = { art: "wall-left", lamp: "wall-right", plant: "corner", rug: "floor", cushion: "table", cakeStand: "counter" };
   const CAFE_DECOR = [
     { id: "plant", name: "กระถางต้นไม้", icon: "🪴", cost: 35, level: 1, desc: "เพิ่มความสดชื่น" },
     { id: "rug", name: "พรมขนฟู", icon: "🧶", cost: 40, level: 1, desc: "นุ่มสบายตา" },
@@ -3813,33 +4247,175 @@ if (document.getElementById("cafe-game")) {
     { id: "visitFriend", title: "เยี่ยมชมคาเฟ่เพื่อน 1 ร้าน", desc: "กดเยี่ยมชมคาเฟ่ของเพื่อนจากหน้า Friends", coins: 40, xp: 25, check: () => cafeState.visitedFriends.length >= 1 },
   ];
   const CAFE_GUIDE_STEPS = [
-    { icon: "🏪", title: "ขั้นตอนที่ 1: สร้างคาเฟ่ของตัวเอง", items: ["ตั้งชื่อร้านคาเฟ่", "เลือกธีมร้านและสีร้านที่ชอบ", "เลือกรูปโปรไฟล์ร้าน", "เริ่มต้นด้วยร้านขนาดเล็ก แล้วค่อย ๆ ต่อยอด"] },
-    { icon: "🔔", title: "ขั้นตอนที่ 2: รับออเดอร์ลูกค้า", items: ["ลูกค้าจะเดินเข้ามาในร้าน", "กล่องข้อความจะบอกสิ่งที่ลูกค้าต้องการ", "อ่านออเดอร์ให้ละเอียดทั้งเครื่องดื่มและขนม", "กดปุ่มออเดอร์ใหม่เพื่อเริ่มทำ"] },
-    { icon: "🧋", title: "ขั้นตอนที่ 3: ทำเครื่องดื่มและขนม", items: ["เลือกเครื่องดื่มและขนมให้ตรงกับออเดอร์", "ตรวจสอบรายการที่เลือกในถาดอีกครั้ง", "กดปุ่มเสิร์ฟเมื่อตรวจสอบเสร็จแล้ว", "ทำผิดระบบจะบอกให้ลองเลือกใหม่อีกครั้ง"] },
-    { icon: "🪙", title: "ขั้นตอนที่ 4: รับเงินและ EXP", items: ["ทำออเดอร์ถูกต้องจะได้รับเหรียญและ EXP", "พนักงานที่จ้างไว้จะช่วยเพิ่มเหรียญต่อออเดอร์", "ทำผิดจะมีคำแนะนำว่าตรงไหนยังไม่ถูก", "สามารถลองทำออเดอร์เดิมใหม่ได้ทันที"] },
-    { icon: "⬆️", title: "ขั้นตอนที่ 5: เพิ่มเลเวล", items: ["สะสม EXP จากการทำออเดอร์และภารกิจ", "เมื่อ EXP เต็มจะเลื่อนเลเวลอัตโนมัติ", "ปลดล็อกเมนูใหม่ พนักงานใหม่ และเฟอร์นิเจอร์ใหม่", "ปลดล็อกธีมร้านและพื้นที่ตกแต่งเพิ่มตามเลเวล"] },
-    { icon: "🛋️", title: "ขั้นตอนที่ 6: ตกแต่งร้าน", items: ["เปิดหน้าร้านค้าและเลือกเฟอร์นิเจอร์ที่ต้องการ", "ใช้เหรียญซื้อของตกแต่ง", "ของที่ซื้อจะถูกจัดวางในร้านทันที", "กดปุ่มบันทึกร้านเพื่อเก็บรูปแบบร้านไว้"] },
-    { icon: "👥", title: "ขั้นตอนที่ 7: เพิ่มเพื่อน", items: ["เปิดหน้า Friends", "ค้นหาชื่อที่แสดงหรือ Friend ID", "ส่งคำขอเป็นเพื่อน", "รออีกฝ่ายกดตอบรับ เมื่อเป็นเพื่อนกันแล้วจะเยี่ยมชมคาเฟ่ได้"] },
-    { icon: "🏡", title: "ขั้นตอนที่ 8: เยี่ยมชมคาเฟ่เพื่อน", items: ["เข้าเมนู Friends แล้วเลือกชื่อเพื่อน", "กดปุ่มเยี่ยมชมคาเฟ่", "ชมการตกแต่งร้านของเพื่อน", "กดหัวใจและเขียนข้อความใน Guestbook ได้"] },
+    {
+      art: { main: "🏪", left: "🎀", right: "✨" },
+      title: "ขั้นตอนที่ 1: สร้างคาเฟ่ของตัวเอง",
+      items: ["ตั้งชื่อร้านคาเฟ่", "เลือกธีมร้านและสีร้านที่ชอบ", "เลือกรูปโปรไฟล์ร้าน", "เริ่มต้นด้วยร้านขนาดเล็ก แล้วค่อย ๆ ต่อยอด"],
+      note: "ในเกมนี้: เปิดปุ่มตั้งค่าเพื่อตั้งชื่อร้าน เลือกธีม สีร้าน และรูปโปรไฟล์ได้เลย",
+    },
+    {
+      art: { main: "🐰", left: "🔔", right: "💬" },
+      title: "ขั้นตอนที่ 2: รับออเดอร์ลูกค้า",
+      items: ["ลูกค้าจะเดินเข้าทางประตูร้าน", "กล่องข้อความจะบอกสิ่งที่ลูกค้าต้องการ", "อ่านออเดอร์ให้ละเอียดทั้งเครื่องดื่มและขนม", "กดปุ่มเปิดรับลูกค้าเพื่อเริ่มทำ"],
+      note: "ในเกมนี้: ลูกค้าจะเดินเข้าประตูด้านซ้ายมารอที่เคาน์เตอร์ แล้วมีเวลาจำกัดในการทำออเดอร์",
+    },
+    {
+      art: { main: "🧋", left: "🍰", right: "✨" },
+      title: "ขั้นตอนที่ 3: ทำเครื่องดื่มและขนม",
+      items: ["เลือกแก้วหรือภาชนะ", "เลือกส่วนผสมตามสูตร", "เลือกปริมาณส่วนผสมให้ถูกต้อง", "เพิ่มท็อปปิง", "ตกแต่งเมนูให้สวยงาม", "กดเสิร์ฟเมื่อตรวจสอบเสร็จแล้ว"],
+      note: "ในเกมนี้: แตะเมนูในโซนชง แล้วลงมือเลือกภาชนะ ส่วนผสม ปริมาณ และท็อปปิงในโซนทำอาหารให้ตรงสูตร قبلกดเสร็จ",
+    },
+    {
+      art: { main: "🪙", left: "💖", right: "📈" },
+      title: "ขั้นตอนที่ 4: รับเงินและ EXP",
+      items: ["เมื่อทำออเดอร์ถูกต้อง ลูกค้าจะจ่ายเงิน", "ได้รับเหรียญและ EXP", "หากทำผิด ให้แสดงคำแนะนำว่าผิดตรงไหน", "ถ้าหมดเวลาลูกค้าจะเดินออกจากร้านทันที"],
+      note: "ในเกมนี้: มีเวลาทำออเดอร์ 2 นาที ถ้าเลือกไม่ตรงระบบจะบอกให้ลองใหม่ก่อนเวลาหมด",
+    },
+    {
+      art: { main: "⭐", left: "📈", right: "🎁" },
+      title: "ขั้นตอนที่ 5: เพิ่มเลเวล",
+      items: ["สะสม EXP จากการทำภารกิจและออเดอร์", "เมื่อ EXP เต็ม จะเลื่อนระดับ", "ปลดล็อกเมนูใหม่", "ปลดล็อกอุปกรณ์และเฟอร์นิเจอร์ใหม่", "ปลดล็อกพื้นที่ร้านและธีมใหม่ตามความก้าวหน้า"],
+      note: "ในเกมนี้: ดูแถบ EXP ใต้ชื่อร้าน แล้วดูของที่ปลดล็อกใหม่ได้ในสถานีชงและร้านค้า",
+    },
+    {
+      art: { main: "🛋️", left: "🪴", right: "🖼️" },
+      title: "ขั้นตอนที่ 6: ตกแต่งร้าน",
+      items: ["เข้าหน้า Shop (ปุ่มร้านค้า)", "เลือกเฟอร์นิเจอร์ที่ต้องการ", "ใช้เหรียญซื้อของตกแต่ง", "นำของไปจัดวางในร้าน", "กดบันทึกเพื่อเก็บรูปแบบร้าน"],
+      note: "ในเกมนี้: กดปุ่มจัดโซนของตกแต่งที่มุมภายในร้าน เลือกของจากแถบด้านล่าง แล้วแตะช่องที่ต้องการวาง",
+    },
+    {
+      art: { main: "👭", left: "💌", right: "➕" },
+      title: "ขั้นตอนที่ 7: เพิ่มเพื่อน",
+      items: ["เปิดหน้า Friends (ปุ่มเพื่อน)", "ค้นหา Username หรือ Friend ID", "ส่งคำขอเป็นเพื่อน", "รออีกฝ่ายตอบรับ", "เมื่อเป็นเพื่อนกันแล้ว สามารถเยี่ยมชมคาเฟ่ได้"],
+      note: "ในเกมนี้: กดปุ่มเพื่อน แล้วค้นหาด้วยชื่อที่แสดงหรือ Friend ID ของเพื่อน",
+    },
+    {
+      art: { main: "🏡", left: "❤️", right: "📖" },
+      title: "ขั้นตอนที่ 8: เยี่ยมชมคาเฟ่เพื่อน",
+      items: ["เข้าเมนู Friends", "เลือกชื่อเพื่อน", "กด Visit Café (เยี่ยมชมคาเฟ่)", "ชมการตกแต่งร้านของเพื่อน", "กดหัวใจและเขียนข้อความใน Guestbook ได้"],
+      note: "ในเกมนี้: ปุ่มเยี่ยมชมคาเฟ่จะอยู่ข้างชื่อเพื่อนในรายการเพื่อนของฉัน",
+    },
   ];
   const CAFE_GUIDE_CATEGORIES = [
-    { id: "drinks", icon: "🧋", title: "การทำเครื่องดื่ม", lines: ["ดูออเดอร์ว่าลูกค้าต้องการเครื่องดื่มอะไร", "ไปที่หัวข้อชงเครื่องดื่มและขนม แล้วแตะเมนูเครื่องดื่มที่ตรงกับออเดอร์", "ตรวจสอบรายการในถาด แล้วกดเสิร์ฟออเดอร์"] },
-    { id: "desserts", icon: "🍰", title: "การทำขนม", lines: ["ออเดอร์ทุกอันจะมีขนมคู่กับเครื่องดื่ม", "เลือกขนมให้ตรงกับออเดอร์ในกล่องออเดอร์ลูกค้า", "ทั้งเครื่องดื่มและขนมต้องถูกต้องจึงจะเสิร์ฟสำเร็จ"] },
-    { id: "orders", icon: "📝", title: "การรับออเดอร์", lines: ["กดปุ่มออเดอร์ใหม่เพื่อสุ่มออเดอร์จากลูกค้า", "อ่านชื่อลูกค้าและรายการที่ต้องการในกล่องออเดอร์", "ถ้าเงินหรือเลเวลยังไม่พอสำหรับเมนูใหม่ ให้สะสมก่อน"] },
-    { id: "level", icon: "⭐", title: "ระบบเลเวลและ EXP", lines: ["เสิร์ฟออเดอร์และทำภารกิจจะได้รับ EXP", "เมื่อแถบ EXP เต็ม เลเวลจะเพิ่มขึ้น", "เลเวลสูงขึ้นจะปลดล็อกเมนู พนักงาน เฟอร์นิเจอร์ และธีมร้านใหม่"] },
-    { id: "shop", icon: "🛒", title: "การซื้อของและตกแต่งร้าน", lines: ["กดปุ่มร้านค้าเพื่อไปยังส่วนตกแต่งร้าน", "เลือกซื้อของตกแต่งด้วยเหรียญในร้าน", "ของที่ซื้อจะแสดงในร้านทันที และกดบันทึกร้านเพื่อบันทึก"] },
-    { id: "friends", icon: "👥", title: "ระบบเพื่อน", lines: ["กดปุ่มเพื่อนในแถบเมนูด้านบนของเกม", "ค้นหาด้วยชื่อที่แสดงหรือ Friend ID ของอีกฝ่าย", "ส่งคำขอและรอให้อีกฝ่ายตอบรับ"] },
-    { id: "visit", icon: "🏡", title: "การเยี่ยมชมคาเฟ่", lines: ["เมื่อเป็นเพื่อนกันแล้ว กดเยี่ยมชมคาเฟ่จากรายชื่อเพื่อน", "ดูธีมร้าน ของตกแต่ง และพนักงานของเพื่อน", "กดหัวใจหรือส่งข้อความใน Guestbook ให้เพื่อน"] },
-    { id: "settings", icon: "⚙️", title: "การตั้งค่าและบันทึกเกม", lines: ["ตั้งชื่อคาเฟ่ เลือกธีม สีร้าน และรูปโปรไฟล์ได้ในหน้าตั้งค่า", "เปิดหรือปิดเสียงได้ตลอดเวลา", "ความคืบหน้าจะบันทึกอัตโนมัติ และไม่รีเซ็ตข้อมูลเดิมของผู้เล่น"] },
+    {
+      id: "drinks", icon: "🧋", art: { main: "🧋", left: "🥛", right: "✨" }, title: "การทำเครื่องดื่ม",
+      intro: "ชงเครื่องดื่มให้ตรงกับที่ลูกค้าสั่ง แล้วค่อยส่งพร้อมขนม",
+      lines: ["ดูออเดอร์ว่าลูกค้าต้องการเครื่องดื่มอะไร", "แตะเมนูเครื่องดื่มที่ตรงกับออเดอร์ในโซนชงเครื่องดื่มและเบเกอรี่", "เลือกภาชนะ ส่วนผสม ปริมาณ และท็อปปิงตามสูตรในโซนทำอาหาร แล้วกดเสร็จ", "ตรวจสอบรายการในถาด แล้วกดเสิร์ฟก่อนเวลาหมด"],
+      tip: "ดูสูตรได้จากปุ่ม 'ดูสูตรของเมนูนี้' ในโซนทำอาหาร",
+    },
+    {
+      id: "desserts", icon: "🍰", art: { main: "🍰", left: "🍪", right: "🍓" }, title: "การทำขนม",
+      intro: "ออเดอร์ทุกออเดอร์จะมีขนมคู่กับเครื่องดื่มเสมอ",
+      lines: ["ออเดอร์ทุกอันจะมีขนมคู่กับเครื่องดื่ม", "แตะขนมที่ตรงกับออเดอร์ในกล่องออเดอร์ลูกค้า", "เลือกภาชนะ ส่วนผสม ปริมาณ และท็อปปิงให้ตรงสูตร", "ทั้งเครื่องดื่มและขนมต้องถูกต้องจึงจะเสิร์ฟสำเร็จ"],
+      tip: "ทั้งเครื่องดื่มและขนมต้องตรงทั้งคู่ ปุ่มเสิร์ฟจึงจะทำงาน",
+    },
+    {
+      id: "orders", icon: "📝", art: { main: "📝", left: "🔔", right: "🐰" }, title: "การรับออเดอร์",
+      intro: "อ่านออเดอร์ให้ละเอียดก่อนเริ่มทำทุกครั้ง",
+      lines: ["กดปุ่มเปิดรับลูกค้า ลูกค้าจะเดินเข้าทางประตูด้านซ้าย", "อ่านชื่อลูกค้าและรายการที่ต้องการในกล่องออเดอร์", "ทำออเดอร์ให้เสร็จภายในเวลาที่กำหนด ถ้าหมดเวลาลูกค้าจะออกจากร้านทันที"],
+      tip: "อ่านชื่อลูกค้าและรายการให้ครบก่อนกดเสิร์ฟนะ",
+    },
+    {
+      id: "level", icon: "⭐", art: { main: "⭐", left: "🪙", right: "📈" }, title: "ระบบเลเวลและ EXP",
+      intro: "ยิ่งทำออเดอร์และภารกิจสำเร็จ ยิ่งเลเวลสูงขึ้น",
+      lines: ["เสิร์ฟออเดอร์และทำภารกิจจะได้รับ EXP", "เมื่อแถบ EXP เต็ม เลเวลจะเพิ่มขึ้น", "เลเวลสูงขึ้นจะปลดล็อกเมนู พนักงาน เฟอร์นิเจอร์ และธีมร้านใหม่"],
+      tip: "อย่าลืมเปิดหน้าภารกิจเพื่อรับเหรียญและ EXP เพิ่ม",
+    },
+    {
+      id: "shop", icon: "🛒", art: { main: "🛒", left: "🪴", right: "🧸" }, title: "การซื้อของและตกแต่งร้าน",
+      intro: "เปลี่ยนร้านเล็ก ๆ ให้เป็นคาเฟ่ในฝันด้วยของน่ารัก ๆ",
+      lines: ["กดปุ่มร้านค้าเพื่อไปยังส่วนตกแต่งร้าน", "เลือกซื้อของตกแต่งด้วยเหรียญในร้าน", "กดปุ่มจัดโซนของตกแต่งที่มุมภายในร้าน เลือกของแล้วแตะช่องที่ต้องการวาง"],
+      tip: "จัดวางของในมุมภายในร้านได้ตามใจ แล้วกดบันทึกร้านเพื่อเก็บรูปแบบ",
+    },
+    {
+      id: "friends", icon: "👥", art: { main: "👥", left: "➕", right: "💌" }, title: "ระบบเพื่อน",
+      intro: "ชวนเพื่อนมาเที่ยวร้านของเราได้ง่าย ๆ",
+      lines: ["กดปุ่มเพื่อนในแถบเมนูด้านบนของเกม", "ค้นหาด้วยชื่อที่แสดงหรือ Friend ID ของอีกฝ่าย", "ส่งคำขอและรอให้อีกฝ่ายตอบรับ"],
+      tip: "ค้นหาด้วย Friend ID จะเจอเพื่อนแน่นอน",
+    },
+    {
+      id: "visit", icon: "🏡", art: { main: "🏡", left: "❤️", right: "📖" }, title: "การเยี่ยมชมคาเฟ่",
+      intro: "ไปชมร้านเพื่อน แล้วฝากข้อความหวาน ๆ ไว้ได้",
+      lines: ["เมื่อเป็นเพื่อนกันแล้ว กดเยี่ยมชมคาเฟ่จากรายชื่อเพื่อน", "ดูธีมร้าน ของตกแต่ง และพนักงานของเพื่อน", "กดหัวใจหรือส่งข้อความใน Guestbook ให้เพื่อน"],
+      tip: "กดหัวใจหรือเขียน Guestbook ให้เพื่อนได้ทุกครั้งที่ไปเยี่ยม",
+    },
+    {
+      id: "settings", icon: "⚙️", art: { main: "⚙️", left: "🎀", right: "💾" }, title: "การตั้งค่าและบันทึกเกม",
+      intro: "ปรับร้านและข้อมูลเกมให้เป็นแบบที่ชอบได้ตลอดเวลา",
+      lines: ["ตั้งชื่อคาเฟ่ เลือกธีม สีร้าน และรูปโปรไฟล์ได้ในหน้าตั้งค่า", "เปิดหรือปิดเสียงได้ตลอดเวลา", "ความคืบหน้าจะบันทึกอัตโนมัติ และไม่รีเซ็ตข้อมูลเดิมของผู้เล่น"],
+      tip: "ความคืบหน้าบันทึกอัตโนมัติ ไม่รีเซ็ตข้อมูลเดิมของผู้เล่น",
+    },
   ];
+  const CAFE_GUIDE_SPEECH = {
+    steps: "สวัสดี! ฉันจะพาดูวิธีเล่น Mini Café ทั้ง 8 ขั้นตอนแบบเข้าใจง่าย ๆ นะ",
+    drinks: "เวลาเลือกเครื่องดื่ม ดูที่กล่องออเดอร์ลูกค้าก่อนนะ อย่าลืมตรวจในถาดก่อนเสิร์ฟ",
+    desserts: "ออเดอร์ทุกอันมีขนมคู่กับเครื่องดื่ม เลือกให้ตรงทั้งคู่เลย",
+    orders: "ค่อย ๆ อ่านออเดอร์ให้ละเอียด แล้วค่อยเริ่มทำนะ",
+    level: "สะสม EXP ไปเรื่อย ๆ แล้วร้านเราจะเก่งขึ้นเอง!",
+    shop: "ของตกแต่งน่ารัก ๆ รออยู่ที่ร้านค้า ลองซื้อมาประดับร้านสิ",
+    friends: "ชวนเพื่อนมาเที่ยวร้านกันเถอะ ค้นหาด้วย Friend ID ได้เลย",
+    visit: "ไปเยี่ยมร้านเพื่อนแล้วอย่าลืมกดหัวใจหรือเขียน Guestbook นะ",
+    settings: "ปรับธีม สีร้าน และเปิด-ปิดเสียงได้ในหน้าตั้งค่าเลย",
+  };
   const CAFE_TUTORIAL_STEPS = [
-    { title: "กดตรงนี้เพื่อรับออเดอร์", text: "เริ่มจากกดปุ่มออเดอร์ใหม่เพื่อรับออเดอร์จากลูกค้า", selector: () => "#cafe-new-order", action: "click" },
-    { title: "เลือกเครื่องดื่มที่ลูกค้าต้องการ", text: () => { const item = cafeOrder ? cafeMenuById.get(cafeOrder.drink) : null; return item ? `ลูกค้าอยากได้ ${item.name} แตะเมนูนั้นเพื่อเลือก` : "แตะเมนูเครื่องดื่มที่ลูกค้าต้องการ"; }, selector: () => cafeOrder ? `#cafe-stations [data-cafe-action="station"][data-kind="drink"][data-id="${cafeOrder.drink}"]` : null, action: "click" },
-    { title: "เลือกขนมที่ลูกค้าต้องการ", text: () => { const item = cafeOrder ? cafeMenuById.get(cafeOrder.dessert) : null; return item ? `ลูกค้าอยากได้ ${item.name} แตะขนมนั้นเพื่อเลือก` : "แตะขนมที่ลูกค้าต้องการ"; }, selector: () => cafeOrder ? `#cafe-stations [data-cafe-action="station"][data-kind="dessert"][data-id="${cafeOrder.dessert}"]` : null, action: "click" },
-    { title: "กดเสิร์ฟเพื่อส่งอาหารให้ลูกค้า", text: "ตรวจสอบเครื่องดื่มและขนมในถาด แล้วกดปุ่มเสิร์ฟออเดอร์", selector: () => "#cafe-serve", action: "click" },
+    { title: "กดตรงนี้เพื่อรับออเดอร์", text: "แตะปุ่มเปิดรับลูกค้า แล้วลูกค้าจะเดินเข้าทางประตูร้านมาเอง", selector: () => "#cafe-new-order", action: "click" },
+    { title: "เลือกเมนูที่ลูกค้าต้องการ", text: () => { const item = cafeOrder ? cafeMenuById.get(cafeOrder.drink) : null; return item ? `ลูกค้าอยากได้เครื่องดื่ม ${item.name} แตะเมนูนั้นเพื่อเริ่มทำ` : "แตะเมนูเครื่องดื่มที่ลูกค้าต้องการ"; }, selector: () => cafeOrder ? `#cafe-stations [data-cafe-action="station"][data-kind="drink"][data-id="${cafeOrder.drink}"]` : null, action: "click" },
+    { title: "ลงมือทำเครื่องดื่มเอง", text: "เลือกภาชนะ ส่วนผสม ปริมาณ และท็อปปิงให้ตรงสูตรในโซนทำอาหาร แล้วกด 'เสร็จแล้ว วางในถาด'", selector: () => "#cafe-prep:not([hidden])", action: "wait", waitFor: "drink-ready" },
+    { title: "เลือกเบเกอรี่ที่ลูกค้าต้องการ", text: () => { const item = cafeOrder ? cafeMenuById.get(cafeOrder.dessert) : null; return item ? `ลูกค้าอยากได้ขนม ${item.name} แตะขนมนั้นเพื่อเริ่มทำ` : "แตะขนมที่ลูกค้าต้องการ"; }, selector: () => cafeOrder ? `#cafe-stations [data-cafe-action="station"][data-kind="dessert"][data-id="${cafeOrder.dessert}"]` : null, action: "click" },
+    { title: "ลงมือทำเบเกอรี่เอง", text: "เลือกภาชนะ ส่วนผสม ปริมาณ และท็อปปิงให้ตรงสูตรให้ครบ แล้วกด 'เสร็จแล้ว วางในถาด'", selector: () => "#cafe-prep:not([hidden])", action: "wait", waitFor: "dessert-ready" },
+    { title: "กดเสิร์ฟก่อนเวลาหมด", text: "ตรวจสอบเครื่องดื่มและขนมในถาด แล้วกดปุ่มเสิร์ฟออเดอร์ก่อนเวลาหมด!", selector: () => "#cafe-serve", action: "wait", waitFor: "served" },
     { title: "รับเหรียญและ EXP", text: "เมื่อเสิร์ฟถูกต้อง ลูกค้าจะจ่ายเหรียญและมอบ EXP ให้ร้านของเรา", selector: () => ".cafe-stats", action: "button" },
     { title: "เปิดร้านค้าเพื่อซื้อของตกแต่ง", text: "ลองกดปุ่มร้านค้าเพื่อไปดูของตกแต่งน่ารัก ๆ ของร้านเรา", selector: () => "#cafe-open-shop", action: "click" },
   ];
+  let cafeMascotSeq = 0;
+  function cafeMascotSvg() {
+    cafeMascotSeq += 1;
+    const uid = cafeMascotSeq;
+    return `<svg class="cafe-mascot-svg" viewBox="0 0 140 140" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="cafeCup${uid}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fffdf9"/>
+          <stop offset="50%" stop-color="#ffe7f1"/>
+          <stop offset="100%" stop-color="#ffc3da"/>
+        </linearGradient>
+        <linearGradient id="cafeCoffee${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#e3a883"/>
+          <stop offset="100%" stop-color="#b8734f"/>
+        </linearGradient>
+      </defs>
+      <ellipse cx="70" cy="125" rx="43" ry="9" fill="#c986a5" opacity="0.22"/>
+      <g class="cafe-steam">
+        <path d="M50 35c-6-8 5-12 0-21" fill="none" stroke="#ffd3e5" stroke-width="5" stroke-linecap="round"/>
+        <path d="M70 31c-6-9 6-13 0-23" fill="none" stroke="#fff0c2" stroke-width="5" stroke-linecap="round"/>
+        <path d="M90 35c-6-8 5-12 0-21" fill="none" stroke="#c8f0df" stroke-width="5" stroke-linecap="round"/>
+      </g>
+      <ellipse cx="70" cy="114" rx="51" ry="11" fill="#fff8fc" stroke="#f4c2d8" stroke-width="3"/>
+      <circle cx="108" cy="78" r="17" fill="none" stroke="#ffc6dd" stroke-width="9"/>
+      <path d="M27 52c0 34 12 56 43 58 31-2 43-24 43-58H27Z" fill="url(#cafeCup${uid})" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M32 72c8 24 25 33 38 34 13-1 30-10 38-34" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="5" stroke-linecap="round"/>
+      <ellipse cx="70" cy="52" rx="45" ry="13" fill="#fffdfb" stroke="#f3bdd5" stroke-width="3"/>
+      <ellipse cx="70" cy="52" rx="36" ry="8.5" fill="url(#cafeCoffee${uid})"/>
+      <path d="M51 51c8-5 22-5 31 0" fill="none" stroke="#f8ddc7" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+      <g class="cafe-face">
+        <ellipse cx="53" cy="78" rx="6" ry="7.5" fill="#5a3448"/>
+        <ellipse cx="87" cy="78" rx="6" ry="7.5" fill="#5a3448"/>
+        <circle cx="55" cy="75.5" r="2.2" fill="#ffffff"/>
+        <circle cx="89" cy="75.5" r="2.2" fill="#ffffff"/>
+        <ellipse cx="39" cy="89" rx="8" ry="4.5" fill="#ff9ec2" opacity="0.55"/>
+        <ellipse cx="101" cy="89" rx="8" ry="4.5" fill="#ff9ec2" opacity="0.55"/>
+        <path d="M62 88c4 7 12 7 16 0" fill="none" stroke="#75455f" stroke-width="3.5" stroke-linecap="round"/>
+      </g>
+      <g class="cafe-sparkles">
+        <path d="M18 38l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5Z" fill="#ffd166"/>
+        <path d="M121 46l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5 1.5-4Z" fill="#ff9ec2"/>
+      </g>
+    </svg>`;
+  }
+  function cafeApplyMascots() {
+    document.querySelectorAll(".cafe-mascot").forEach((el) => {
+      el.innerHTML = cafeMascotSvg();
+    });
+  }
   const cafeRoot = document.getElementById("cafe-game");
   const cafeMenuById = new Map(CAFE_MENU.map((item) => [item.id, item]));
   const cafeDecorById = new Map(CAFE_DECOR.map((item) => [item.id, item]));
@@ -3858,6 +4434,11 @@ if (document.getElementById("cafe-game")) {
   let cafeState = defaultCafeState();
   let cafeOrder = null;
   let cafeTray = { drink: null, dessert: null };
+  let cafePrep = null;
+  let cafeDecorMode = false;
+  let cafeSelectedDecor = null;
+  let cafeCustomerWalkTimer = null;
+  let cafeCustomerBubbleTimer = null;
   let cafeFriends = { friends: [], incoming: [], sent: [] };
   let cafeSearchResults = [];
   let cafeVisitData = null;
@@ -3869,6 +4450,7 @@ if (document.getElementById("cafe-game")) {
   let cafeTutorialIndex = 0;
   let cafeTutorialTimer = null;
   let cafeSaveTimer = null;
+  cafeApplyMascots();
 
   function cafeEsc(value) {
     return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -3880,6 +4462,7 @@ if (document.getElementById("cafe-game")) {
       served: 0,
       unlocked: cafeStarterMenu.slice(),
       decor: [],
+      decorLayout: {},
       staff: [],
       level: 1,
       xp: 0,
@@ -3888,6 +4471,7 @@ if (document.getElementById("cafe-game")) {
       cafeColor: "pink",
       cafeAvatar: "☕",
       soundOn: true,
+      tutorialVersion: 2,
       tutorialStep: 0,
       tutorialRewardGiven: false,
       missions: cafeDefaultMissions(),
@@ -3909,16 +4493,32 @@ if (document.getElementById("cafe-game")) {
     const unlocked = Array.isArray(raw.unlocked) ? raw.unlocked.filter((id) => cafeMenuById.has(id)) : [];
     base.unlocked = Array.from(new Set([...cafeStarterMenu, ...unlocked]));
     base.decor = Array.isArray(raw.decor) ? Array.from(new Set(raw.decor.filter((id) => cafeDecorById.has(id)))) : [];
+    base.decorLayout = {};
+    const slotIds = new Set(CAFE_DECOR_SLOTS.map((slot) => slot.id));
+    const placedDecor = new Set();
+    if (raw.decorLayout && typeof raw.decorLayout === "object" && !Array.isArray(raw.decorLayout)) {
+      CAFE_DECOR_SLOTS.forEach((slot) => {
+        const decorId = raw.decorLayout[slot.id];
+        if (slotIds.has(slot.id) && base.decor.includes(decorId) && !placedDecor.has(decorId)) {
+          base.decorLayout[slot.id] = decorId;
+          placedDecor.add(decorId);
+        }
+      });
+    } else {
+      base.decor.forEach((decorId) => {
+        const slotId = CAFE_DECOR_DEFAULT_SLOT[decorId];
+        if (slotId && slotIds.has(slotId) && !base.decorLayout[slotId] && !placedDecor.has(decorId)) {
+          base.decorLayout[slotId] = decorId;
+          placedDecor.add(decorId);
+        }
+      });
+    }
     base.staff = Array.isArray(raw.staff) ? Array.from(new Set(raw.staff.filter((id) => cafeStaffById.has(id)))) : [];
     base.cafeName = typeof raw.cafeName === "string" && raw.cafeName.trim() ? raw.cafeName.trim().slice(0, 30) : base.cafeName;
     base.cafeTheme = CAFE_THEMES.some((theme) => theme.id === raw.cafeTheme) ? raw.cafeTheme : base.cafeTheme;
     base.cafeColor = CAFE_COLORS.some((color) => color.id === raw.cafeColor) ? raw.cafeColor : base.cafeColor;
     base.cafeAvatar = CAFE_AVATARS.includes(raw.cafeAvatar) ? raw.cafeAvatar : base.cafeAvatar;
     if (typeof raw.soundOn === "boolean") base.soundOn = raw.soundOn;
-    base.tutorialStep = Number.isFinite(Number(raw.tutorialStep))
-      ? Math.max(0, Math.min(CAFE_TUTORIAL_STEPS.length, Math.floor(Number(raw.tutorialStep))))
-      : 0;
-    base.tutorialRewardGiven = Boolean(raw.tutorialRewardGiven);
     if (raw.missions && typeof raw.missions === "object") {
       Object.keys(base.missions).forEach((key) => {
         if (raw.missions[key]) base.missions[key] = true;
@@ -3927,6 +4527,31 @@ if (document.getElementById("cafe-game")) {
     base.visitedFriends = Array.isArray(raw.visitedFriends)
       ? Array.from(new Set(raw.visitedFriends.map(Number).filter((id) => Number.isInteger(id) && id > 0)))
       : [];
+    const hasSavedTutorialStep = raw.tutorialStep !== undefined && raw.tutorialStep !== null && Number.isFinite(Number(raw.tutorialStep));
+    if (hasSavedTutorialStep) {
+      base.tutorialStep = Math.max(0, Math.min(CAFE_TUTORIAL_STEPS.length, Math.floor(Number(raw.tutorialStep))));
+      base.tutorialRewardGiven = Boolean(raw.tutorialRewardGiven);
+    } else {
+      const hasProgress =
+        base.served > 0 ||
+        base.level > 1 ||
+        base.xp > 0 ||
+        base.decor.length > 0 ||
+        base.staff.length > 0 ||
+        base.visitedFriends.length > 0 ||
+        Object.values(base.missions).some(Boolean) ||
+        (base.cafeName && base.cafeName !== "Mini Cafe");
+      base.tutorialStep = hasProgress ? CAFE_TUTORIAL_STEPS.length : 0;
+      base.tutorialRewardGiven = hasProgress ? true : Boolean(raw.tutorialRewardGiven);
+    }
+    const savedTutorialVersion = Number(raw.tutorialVersion);
+    if (!Number.isFinite(savedTutorialVersion) || savedTutorialVersion < 2) {
+      const oldStep = raw.tutorialStep;
+      if (oldStep !== undefined && oldStep !== null && Number.isFinite(Number(oldStep))) {
+        base.tutorialStep = Number(oldStep) >= 4 ? CAFE_TUTORIAL_STEPS.length : 0;
+      }
+    }
+    base.tutorialVersion = 2;
     return base;
   }
 
@@ -3957,7 +4582,9 @@ if (document.getElementById("cafe-game")) {
         ? [[784, 0, 0.12], [988, 0.09, 0.16]]
         : kind === "buy"
           ? [[660, 0, 0.09], [880, 0.07, 0.11]]
-          : [[520, 0, 0.07]];
+          : kind === "fail"
+            ? [[330, 0, 0.13], [247, 0.13, 0.2]]
+            : [[520, 0, 0.07]];
     tones.forEach(([freq, offset, dur]) => {
       const osc = cafeAudioCtx.createOscillator();
       const gain = cafeAudioCtx.createGain();
@@ -4079,16 +4706,50 @@ if (document.getElementById("cafe-game")) {
     document.getElementById("cafe-xp-fill").style.width = Math.min(100, Math.round((cafeState.xp / need) * 100)) + "%";
   }
 
+  function cafeRecipe(item) {
+    return item && item.recipe ? item.recipe : { container: "hot", ingredients: ["กาแฟ", "นมสด"], quantity: "normal", topping: "none" };
+  }
+
+  function cafeIngredientOptions(item) {
+    const recipe = cafeRecipe(item);
+    const pool = CAFE_INGREDIENT_POOL[item.kind] || CAFE_INGREDIENT_POOL.drink;
+    const options = recipe.ingredients.slice();
+    pool.forEach((name) => {
+      if (options.length < 4 && !options.includes(name)) options.push(name);
+    });
+    return options.slice(0, 4);
+  }
+
+  function cafePrepOptionLabel(kind, category, optionId) {
+    const list = CAFE_PREP_OPTIONS[kind]?.[category] || [];
+    return list.find((option) => option.id === optionId)?.label || optionId;
+  }
+
   function renderCafeOrder() {
     const box = document.getElementById("cafe-order");
+    const newBtn = document.getElementById("cafe-new-order");
+    if (newBtn) {
+      newBtn.disabled = Boolean(cafeOrder);
+      newBtn.textContent = cafeOrder ? "กำลังรับออเดอร์..." : "เปิดรับลูกค้า";
+    }
     if (!cafeOrder) {
-      box.innerHTML = `<div class="cafe-customer"><span class="cafe-customer-face">🔔</span>ยังไม่มีออเดอร์ กด "ออเดอร์ใหม่" ได้เลย</div>`;
+      box.innerHTML = `<div class="cafe-customer"><span class="cafe-customer-face">🔔</span>ยังไม่มีลูกค้า กด "เปิดรับลูกค้า" เพื่อให้ลูกค้าเดินเข้าประตูร้าน</div>`;
       return;
     }
     const drink = cafeMenuById.get(cafeOrder.drink);
     const dessert = cafeMenuById.get(cafeOrder.dessert);
     const reward = drink.price + dessert.price + cafeOrder.tip + cafeStaffBonus();
-    box.innerHTML = `<div class="cafe-customer"><span class="cafe-customer-face">${cafeOrder.customer.face}</span>${cafeEsc(cafeOrder.customer.name)}</div>
+    const total = CAFE_ORDER_TIME_SECONDS * 1000;
+    const left = Math.max(0, (cafeOrder.deadline || Date.now() + total) - Date.now());
+    const pct = Math.max(0, Math.min(100, (left / total) * 100));
+    const secs = Math.ceil(left / 1000);
+    const timeText = `${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`;
+    box.innerHTML = `<div class="cafe-customer">
+        <span class="cafe-customer-face">${cafeOrder.customer.face}</span>
+        <span class="cafe-customer-name">${cafeEsc(cafeOrder.customer.name)}</span>
+        <span class="cafe-order-timer" id="cafe-order-timer">⏳ ${timeText}</span>
+      </div>
+      <div class="cafe-timer-bar"><div id="cafe-timer-fill" class="cafe-timer-fill${left <= 20000 ? " is-low" : ""}" style="width:${pct}%"></div></div>
       <div class="cafe-order-items">
         <span class="cafe-order-chip">${drink.icon} ${cafeEsc(drink.name)}</span>
         <span class="cafe-order-chip">${dessert.icon} ${cafeEsc(dessert.name)}</span>
@@ -4110,7 +4771,7 @@ if (document.getElementById("cafe-game")) {
     }
     tray.innerHTML = items.length
       ? items.join("")
-      : `<span class="cafe-tray-empty">ยังไม่ได้เลือกเครื่องดื่มและขนม</span>`;
+      : `<span class="cafe-tray-empty">ยังไม่ได้ทำเครื่องดื่มและเบเกอรี่</span>`;
     serve.disabled = !(cafeTray.drink && cafeTray.dessert && cafeOrder);
   }
 
@@ -4120,12 +4781,130 @@ if (document.getElementById("cafe-game")) {
     const group = (title, kind, ids) => `<div class="cafe-station-group"><p class="cafe-station-title">${title}</p><div class="cafe-station-list">${ids
       .map((id) => {
         const item = cafeMenuById.get(id);
-        const selected = cafeTray[kind] === id ? " selected" : "";
-        return `<button type="button" class="cafe-item-btn${selected}" data-cafe-action="station" data-kind="${kind}" data-id="${id}">${item.icon} ${cafeEsc(item.name)}</button>`;
+        const inTray = cafeTray[kind] === id;
+        const preparing = cafePrep && cafePrep.kind === kind && cafePrep.id === id;
+        const classes = (inTray ? " selected" : "") + (preparing ? " preparing" : "");
+        const mark = inTray ? " ✓" : preparing ? " …" : "";
+        return `<button type="button" class="cafe-item-btn${classes}" data-cafe-action="station" data-kind="${kind}" data-id="${id}">${item.icon} ${cafeEsc(item.name)}${mark}</button>`;
       })
       .join("")}</div></div>`;
     document.getElementById("cafe-stations").innerHTML =
-      group("เครื่องดื่ม", "drink", drinks) + group("ขนม", "dessert", desserts);
+      group("เครื่องดื่ม", "drink", drinks) + group("เบเกอรี่", "dessert", desserts);
+  }
+
+  function renderCafePrep() {
+    const panel = document.getElementById("cafe-prep");
+    if (!panel) return;
+    if (!cafePrep || !cafeOrder) {
+      panel.hidden = true;
+      return;
+    }
+    const item = cafeMenuById.get(cafePrep.id);
+    if (!item) {
+      cafePrep = null;
+      panel.hidden = true;
+      return;
+    }
+    panel.hidden = false;
+    document.getElementById("cafe-prep-title").textContent = `กำลังทำ: ${item.icon} ${item.name}`;
+    const drink = cafeMenuById.get(cafeOrder.drink);
+    const dessert = cafeMenuById.get(cafeOrder.dessert);
+    const wrongOrderItem = cafePrep.id !== (cafePrep.kind === "drink" ? cafeOrder.drink : cafeOrder.dessert);
+    document.getElementById("cafe-prep-order-hint").innerHTML =
+      `ลูกค้าสั่ง: ${drink.icon} ${cafeEsc(drink.name)} + ${dessert.icon} ${cafeEsc(dessert.name)}` +
+      (wrongOrderItem ? ` <span class="cafe-prep-wrong">⚠️ เมนูนี้ไม่ตรงกับออเดอร์ลูกค้า</span>` : "");
+    const recipe = cafeRecipe(item);
+    const opts = CAFE_PREP_OPTIONS[item.kind] || CAFE_PREP_OPTIONS.drink;
+    const optionButtons = (list, action, isSelected) =>
+      list.map((option) => {
+        const selected = isSelected(option) ? " selected" : "";
+        return `<button type="button" class="cafe-prep-option${selected}" data-cafe-action="${action}" data-value="${cafeEsc(option.id)}">${option.icon || ""} ${cafeEsc(option.label)}</button>`;
+      }).join("");
+    document.getElementById("cafe-prep-container").innerHTML =
+      optionButtons(opts.containers, "prep-container", (option) => cafePrep.container === option.id);
+    const ingredients = cafeIngredientOptions(item);
+    document.getElementById("cafe-prep-ingredients").innerHTML = ingredients
+      .map((name) => {
+        const selected = cafePrep.ingredients.includes(name) ? " selected" : "";
+        return `<button type="button" class="cafe-prep-option${selected}" data-cafe-action="prep-ingredient" data-value="${cafeEsc(name)}">🥄 ${cafeEsc(name)}</button>`;
+      })
+      .join("");
+    document.getElementById("cafe-prep-quantity").innerHTML =
+      optionButtons(opts.quantities, "prep-quantity", (option) => cafePrep.quantity === option.id);
+    document.getElementById("cafe-prep-topping").innerHTML =
+      optionButtons(opts.toppings, "prep-topping", (option) => cafePrep.topping === option.id);
+    document.getElementById("cafe-recipe-text").textContent =
+      `${cafePrepOptionLabel(item.kind, "containers", recipe.container)} + ` +
+      recipe.ingredients.map((name) => `🥄 ${name}`).join(" + ") +
+      ` + ${cafePrepOptionLabel(item.kind, "quantities", recipe.quantity)}` +
+      ` + ${cafePrepOptionLabel(item.kind, "toppings", recipe.topping)}`;
+    const markStep = (id, done) => {
+      const box = document.getElementById(id);
+      if (box) box.parentElement.classList.toggle("done", Boolean(done));
+    };
+    const ingredientsDone =
+      cafePrep.ingredients.length === recipe.ingredients.length &&
+      recipe.ingredients.every((name) => cafePrep.ingredients.includes(name));
+    markStep("cafe-prep-container", cafePrep.container === recipe.container);
+    markStep("cafe-prep-ingredients", ingredientsDone);
+    markStep("cafe-prep-quantity", cafePrep.quantity === recipe.quantity);
+    markStep("cafe-prep-topping", cafePrep.topping === recipe.topping);
+  }
+
+  function renderCafeInterior() {
+    const interior = document.getElementById("cafe-interior");
+    if (!interior) return;
+    interior.className = `cafe-interior cafe-theme-${cafeState.cafeTheme} cafe-color-${cafeState.cafeColor}${cafeDecorMode ? " is-decorating" : ""}`;
+    const toggleBtn = document.getElementById("cafe-toggle-decor");
+    if (toggleBtn) toggleBtn.textContent = cafeDecorMode ? "✅ เสร็จแล้ว บันทึกร้าน" : "🛠️ จัดโซนของตกแต่ง";
+    const slotsBox = document.getElementById("cafe-interior-slots");
+    if (slotsBox) {
+      slotsBox.innerHTML = CAFE_DECOR_SLOTS.map((slot) => {
+        const decorId = cafeState.decorLayout[slot.id];
+        const item = decorId ? cafeDecorById.get(decorId) : null;
+        const classes = `cafe-interior-slot slot-${slot.id}${item ? "" : " empty"}${cafeSelectedDecor && decorId === cafeSelectedDecor ? " selected" : ""}`;
+        return `<button type="button" class="${classes}" data-cafe-action="decor-slot" data-slot="${slot.id}" ${cafeDecorMode ? "" : 'tabindex="-1"'} aria-label="${cafeEsc(item ? item.name : slot.label)}">
+          <span class="cafe-slot-icon">${item ? item.icon : ""}</span>
+          <span class="cafe-slot-label">${cafeDecorMode ? cafeEsc(slot.label) : ""}</span>
+        </button>`;
+      }).join("");
+    }
+    const staffBox = document.getElementById("cafe-interior-staff");
+    if (staffBox) {
+      staffBox.innerHTML = cafeState.staff
+        .map((id) => {
+          const item = cafeStaffById.get(id);
+          return item ? `<span class="cafe-int-staff" title="${cafeEsc(item.name)} ${cafeEsc(item.role)}">${item.icon}</span>` : "";
+        })
+        .join("");
+    }
+    const tray = document.getElementById("cafe-decor-tray");
+    if (tray) {
+      tray.hidden = !cafeDecorMode;
+      if (cafeDecorMode) {
+        const placedIds = new Set(Object.values(cafeState.decorLayout));
+        tray.innerHTML = cafeState.decor.length
+          ? cafeState.decor
+              .map((id) => {
+                const item = cafeDecorById.get(id);
+                if (!item) return "";
+                const placed = placedIds.has(id);
+                const selected = cafeSelectedDecor === id ? " selected" : "";
+                return `<button type="button" class="cafe-decor-pick${selected}${placed ? " is-placed" : ""}" data-cafe-action="decor-pick" data-id="${id}">${item.icon} ${cafeEsc(item.name)}<small>${placed ? "วางในร้านแล้ว" : "ยังไม่วาง"}</small></button>`;
+              })
+              .join("")
+          : `<span class="cafe-tray-empty">ยังไม่มีของตกแต่ง ซื้อได้ที่ร้านค้าด้านล่าง</span>`;
+      }
+    }
+    const hint = document.getElementById("cafe-interior-hint");
+    if (hint) {
+      const selectedItem = cafeSelectedDecor ? cafeDecorById.get(cafeSelectedDecor) : null;
+      hint.textContent = cafeDecorMode
+        ? selectedItem
+          ? `เลือก ${selectedItem.name} แล้วแตะช่องในร้านที่ต้องการวาง`
+          : "แตะของในแถบด้านล่างเพื่อเลือก แล้วแตะช่องในร้านเพื่อจัดวาง (แตะช่องที่วางอยู่เพื่อเก็บของ)"
+        : "ลูกค้าจะเดินเข้าทางประตูด้านซ้าย แล้วมายืนรอที่เคาน์เตอร์";
+    }
   }
 
   function renderCafeShop() {
@@ -4136,7 +4915,7 @@ if (document.getElementById("cafe-game")) {
       cafeState.cafeColor,
       cafeState.cafeAvatar,
       cafeState.cafeName,
-      cafeState.decor,
+      Object.values(cafeState.decorLayout).filter(Boolean),
       cafeState.staff
     );
   }
@@ -4167,8 +4946,10 @@ if (document.getElementById("cafe-game")) {
     box.innerHTML = CAFE_DECOR.map((item) => {
       const owned = cafeState.decor.includes(item.id);
       let action;
-      if (owned) action = `<span class="cafe-owned">ตกแต่งแล้ว</span>`;
-      else if (cafeState.level < item.level) action = `<span class="cafe-locked-text">ต้องเลเวล ${item.level}</span>`;
+      if (owned) {
+        const placedSlot = CAFE_DECOR_SLOTS.find((slot) => cafeState.decorLayout[slot.id] === item.id);
+        action = `<span class="cafe-owned">${placedSlot ? "วางที่: " + placedSlot.label : "ยังไม่ได้วาง"}</span>`;
+      } else if (cafeState.level < item.level) action = `<span class="cafe-locked-text">ต้องเลเวล ${item.level}</span>`;
       else action = `<button type="button" class="cafe-buy-btn" data-cafe-action="buy-decor" data-id="${item.id}">ซื้อ ${item.cost} เหรียญ</button>`;
       return `<div class="cafe-decor-card">
         <span class="cafe-decor-icon">${item.icon}</span>
@@ -4209,12 +4990,154 @@ if (document.getElementById("cafe-game")) {
     }).join("");
   }
 
+  function cafeUpdateOrderTimer() {
+    if (!cafeOrder) return;
+    if (!Number.isFinite(cafeOrder.deadline)) {
+      cafeOrder.deadline = Date.now() + CAFE_ORDER_TIME_SECONDS * 1000;
+    }
+    const total = CAFE_ORDER_TIME_SECONDS * 1000;
+    const left = Math.max(0, (cafeOrder.deadline || 0) - Date.now());
+    const secs = Math.ceil(left / 1000);
+    const timer = document.getElementById("cafe-order-timer");
+    const fill = document.getElementById("cafe-timer-fill");
+    if (timer) {
+      timer.textContent = `⏳ ${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`;
+      timer.classList.toggle("is-low", left <= 20000);
+    }
+    if (fill) {
+      fill.style.width = Math.max(0, Math.min(100, (left / total) * 100)) + "%";
+      fill.classList.toggle("is-low", left <= 20000);
+    }
+    if (left <= 0) cafeCustomerLeaves("timeout");
+  }
+
+  function cafeShowCustomerEntering(order) {
+    const avatar = document.getElementById("cafe-customer-avatar");
+    const bubble = document.getElementById("cafe-customer-bubble");
+    if (!avatar) return;
+    clearTimeout(cafeCustomerWalkTimer);
+    clearTimeout(cafeCustomerBubbleTimer);
+    avatar.hidden = false;
+    avatar.textContent = order.customer.face;
+    avatar.className = "cafe-customer-avatar";
+    if (bubble) {
+      bubble.hidden = true;
+      bubble.textContent = "";
+    }
+    void avatar.offsetWidth;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (cafeOrder === order) avatar.classList.add("is-inside");
+      });
+    });
+    const drink = cafeMenuById.get(order.drink);
+    const dessert = cafeMenuById.get(order.dessert);
+    cafeCustomerBubbleTimer = setTimeout(() => {
+      if (cafeOrder === order && bubble) {
+        bubble.textContent = `อยากได้ ${drink.icon}${drink.name} + ${dessert.icon}${dessert.name}`;
+        bubble.hidden = false;
+      }
+    }, 900);
+  }
+
+  function cafeAnimateCustomerOut() {
+    const avatar = document.getElementById("cafe-customer-avatar");
+    const bubble = document.getElementById("cafe-customer-bubble");
+    if (bubble) bubble.hidden = true;
+    if (!avatar || avatar.hidden) return;
+    avatar.classList.remove("is-inside");
+    avatar.classList.add("is-leaving");
+    clearTimeout(cafeCustomerWalkTimer);
+    cafeCustomerWalkTimer = setTimeout(() => {
+      avatar.hidden = true;
+      avatar.classList.remove("is-leaving", "is-inside");
+    }, 700);
+  }
+
+  function cafeResetCustomerVisual() {
+    clearTimeout(cafeCustomerWalkTimer);
+    clearTimeout(cafeCustomerBubbleTimer);
+    const avatar = document.getElementById("cafe-customer-avatar");
+    const bubble = document.getElementById("cafe-customer-bubble");
+    if (avatar) {
+      avatar.hidden = true;
+      avatar.className = "cafe-customer-avatar";
+    }
+    if (bubble) {
+      bubble.hidden = true;
+      bubble.textContent = "";
+    }
+  }
+
+  function cafeCustomerLeaves(reason = "timeout") {
+    if (!cafeOrder) return;
+    const customer = cafeOrder.customer;
+    cafeAnimateCustomerOut();
+    cafeOrder = null;
+    cafeTray = { drink: null, dessert: null };
+    cafePrep = null;
+    if (reason === "timeout") {
+      cafePlaySound("fail");
+      cafeShowMessage(`⏰ หมดเวลา! ${customer.name} รอไม่ไหวเลยเดินออกจากร้านไปแล้ว`);
+    }
+    renderCafe();
+    if (reason === "timeout" && cafeTutorialActive && cafeTutorialIndex <= 5) {
+      cafeTutorialIndex = 0;
+      cafeState.tutorialStep = 0;
+      saveCafeState();
+      cafeRenderTutorialStep();
+    }
+  }
+
+  function cafeValidatePrep() {
+    if (!cafePrep) return { ok: false, message: "ยังไม่ได้เลือกเมนูที่จะทำ" };
+    const item = cafeMenuById.get(cafePrep.id);
+    if (!item) return { ok: false, message: "ไม่พบเมนูนี้ในร้าน" };
+    const recipe = cafeRecipe(item);
+    if (cafePrep.container !== recipe.container) {
+      return { ok: false, message: "ภาชนะยังไม่ถูกต้อง ลองเปิดดูสูตรในโซนทำอาหารอีกครั้งนะ", item };
+    }
+    const selected = Array.from(new Set(cafePrep.ingredients)).sort();
+    const target = Array.from(new Set(recipe.ingredients)).sort();
+    if (selected.length !== target.length || selected.some((name, index) => name !== target[index])) {
+      return { ok: false, message: "ส่วนผสมยังไม่ตรงกับสูตร ตรวจสอบให้ครบก่อนนะ", item };
+    }
+    if (cafePrep.quantity !== recipe.quantity) {
+      return { ok: false, message: "ปริมาณส่วนผสมยังไม่ถูกต้อง ลองดูสูตรอีกครั้งนะ", item };
+    }
+    if (cafePrep.topping !== recipe.topping) {
+      return { ok: false, message: "ท็อปปิงยังไม่ตรงกับสูตร ลองเลือกใหม่อีกครั้งนะ", item };
+    }
+    return { ok: true, item, recipe };
+  }
+
+  function cafeFinishPrep() {
+    const check = cafeValidatePrep();
+    if (!check.ok) {
+      cafePlaySound("fail");
+      cafeShowMessage(check.message);
+      return;
+    }
+    const item = check.item;
+    cafeTray[item.kind] = item.id;
+    cafePrep = null;
+    cafePlaySound("click");
+    cafeShowMessage(
+      `ทำ${item.kind === "drink" ? "เครื่องดื่ม" : "เบเกอรี่"} ${item.name} เสร็จแล้ว! วางในถาดให้ลูกค้า`,
+      true
+    );
+    renderCafe();
+    cafeTutorialFire(item.kind === "drink" ? "drink-ready" : "dessert-ready");
+  }
+
   function renderCafe() {
     renderCafeHeading();
     renderCafeStats();
     renderCafeOrder();
     renderCafeTray();
     renderCafeStations();
+    renderCafePrep();
+    renderCafeInterior();
     renderCafeShop();
     renderCafeMenu();
     renderCafeDecorShop();
@@ -4250,10 +5173,94 @@ if (document.getElementById("cafe-game")) {
     const id = button.dataset.id;
     if (action === "station") {
       const kind = button.dataset.kind;
-      cafeTray[kind] = cafeTray[kind] === id ? null : id;
+      if (!cafeOrder) {
+        cafeShowMessage("กดปุ่ม \"เปิดรับลูกค้า\" เพื่อให้ลูกค้าเดินเข้าร้านก่อนนะ");
+        return;
+      }
+      cafePrep = { kind, id, container: null, ingredients: [], quantity: null, topping: null };
       cafePlaySound("click");
       renderCafeStations();
-      renderCafeTray();
+      renderCafePrep();
+      const panel = document.getElementById("cafe-prep");
+      if (panel && !panel.hidden && panel.scrollIntoView) {
+        panel.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      return;
+    }
+    if (action === "prep-close") {
+      cafePrep = null;
+      if (cafeTutorialActive) {
+        const step = CAFE_TUTORIAL_STEPS[cafeTutorialIndex];
+        if (step && step.action === "wait" && (step.waitFor === "drink-ready" || step.waitFor === "dessert-ready")) {
+          cafeTutorialIndex = step.waitFor === "drink-ready" ? 1 : 3;
+          cafeState.tutorialStep = cafeTutorialIndex;
+          saveCafeState();
+          cafeRenderTutorialStep();
+        }
+      }
+      renderCafeStations();
+      renderCafePrep();
+      return;
+    }
+    if (action === "prep-container" || action === "prep-quantity" || action === "prep-topping") {
+      if (!cafePrep) return;
+      const field = action === "prep-container" ? "container" : action === "prep-quantity" ? "quantity" : "topping";
+      cafePrep[field] = button.dataset.value;
+      cafePlaySound("click");
+      renderCafePrep();
+      return;
+    }
+    if (action === "prep-ingredient") {
+      if (!cafePrep) return;
+      const name = button.dataset.value;
+      if (cafePrep.ingredients.includes(name)) {
+        cafePrep.ingredients = cafePrep.ingredients.filter((entry) => entry !== name);
+      } else {
+        cafePrep.ingredients.push(name);
+      }
+      cafePlaySound("click");
+      renderCafePrep();
+      return;
+    }
+    if (action === "prep-finish") {
+      cafeFinishPrep();
+      return;
+    }
+    if (action === "decor-pick") {
+      if (!cafeDecorMode) return;
+      cafeSelectedDecor = cafeSelectedDecor === id ? null : id;
+      cafePlaySound("click");
+      renderCafeInterior();
+      return;
+    }
+    if (action === "decor-slot") {
+      if (!cafeDecorMode) {
+        cafeShowMessage("กดปุ่ม \"จัดโซนของตกแต่ง\" ก่อนนะ");
+        return;
+      }
+      const slotId = button.dataset.slot;
+      const slot = CAFE_DECOR_SLOTS.find((entry) => entry.id === slotId);
+      if (!slot) return;
+      if (cafeSelectedDecor) {
+        const item = cafeDecorById.get(cafeSelectedDecor);
+        Object.keys(cafeState.decorLayout).forEach((key) => {
+          if (cafeState.decorLayout[key] === cafeSelectedDecor) delete cafeState.decorLayout[key];
+        });
+        cafeState.decorLayout[slotId] = cafeSelectedDecor;
+        cafeSelectedDecor = null;
+        cafeShowMessage(`วาง ${item ? item.name : "ของตกแต่ง"} ที่ ${slot.label} แล้ว`, true);
+      } else if (cafeState.decorLayout[slotId]) {
+        const removed = cafeDecorById.get(cafeState.decorLayout[slotId]);
+        delete cafeState.decorLayout[slotId];
+        cafeShowMessage(`เก็บ ${removed ? removed.name : "ของตกแต่ง"} ออกจาก ${slot.label} แล้ว`);
+      } else {
+        cafeShowMessage("เลือกของจากแถบด้านล่าง แล้วแตะช่องที่ต้องการวางนะ");
+        return;
+      }
+      cafePlaySound("click");
+      saveCafeState();
+      renderCafeInterior();
+      renderCafeDecorShop();
       return;
     }
     if (action === "unlock") {
@@ -4289,8 +5296,9 @@ if (document.getElementById("cafe-game")) {
       }
       cafeState.coins -= item.cost;
       cafeState.decor.push(id);
+      cafeSelectedDecor = id;
       cafePlaySound("buy");
-      cafeShowMessage(`ซื้อ ${item.name} มาตกแต่งร้านแล้ว!`, true);
+      cafeShowMessage(`ซื้อ ${item.name} แล้ว! กด "จัดโซนของตกแต่ง" ที่มุมภายในร้านเพื่อนำไปวาง`, true);
       saveCafeState();
       renderCafe();
       cafeUpdateMissions();
@@ -4318,37 +5326,62 @@ if (document.getElementById("cafe-game")) {
 
   document.getElementById("cafe-new-order").addEventListener("click", () => {
     cafeEnsureAudio();
-    cafeOrder = createCafeOrder();
+    if (cafeOrder) {
+      cafeShowMessage("รับออเดอร์ลูกค้าคนนี้ให้เสร็จก่อนนะ");
+      return;
+    }
+    const order = createCafeOrder();
+    if (!order) {
+      cafeShowMessage("ยังไม่มีเมนูให้ขาย ต้องปลดล็อกเมนูก่อนนะ");
+      return;
+    }
+    order.deadline = Date.now() + CAFE_ORDER_TIME_SECONDS * 1000;
+    cafeOrder = order;
     cafeTray = { drink: null, dessert: null };
+    cafePrep = null;
+    if (cafeDecorMode) {
+      cafeDecorMode = false;
+      cafeSelectedDecor = null;
+    }
     cafePlaySound("click");
-    cafeShowMessage("รับออเดอร์ใหม่แล้ว อ่านออเดอร์ให้ละเอียดนะ");
+    cafeShowCustomerEntering(order);
+    cafeShowMessage(`🔔 ${order.customer.name} เดินเข้าทางประตูร้านแล้ว! รีบทำออเดอร์ก่อนเวลาหมดนะ`);
     renderCafe();
   });
 
   document.getElementById("cafe-serve").addEventListener("click", () => {
-    if (!cafeOrder || !cafeTray.drink || !cafeTray.dessert) return;
+    if (!cafeOrder) return;
     cafeEnsureAudio();
+    if (!cafeTray.drink || !cafeTray.dessert) {
+      cafeShowMessage("ต้องทำทั้งเครื่องดื่มและเบเกอรี่ให้ครบก่อนเสิร์ฟนะ");
+      return;
+    }
     if (cafeTray.drink !== cafeOrder.drink || cafeTray.dessert !== cafeOrder.dessert) {
-      cafeShowMessage("ยังไม่ตรงกับออเดอร์ลูกค้า ลองเลือกใหม่อีกครั้งนะ");
+      cafePlaySound("fail");
+      cafeShowMessage("ยังไม่ตรงกับออเดอร์ลูกค้า ตรวจสอบเครื่องดื่มและเบเกอรี่อีกครั้งนะ");
       return;
     }
     const drink = cafeMenuById.get(cafeOrder.drink);
     const dessert = cafeMenuById.get(cafeOrder.dessert);
     const reward = drink.price + dessert.price + cafeOrder.tip + cafeStaffBonus();
     const xpGain = 8 + cafeState.staff.length;
+    const customerName = cafeOrder.customer.name;
     cafeState.coins += reward;
     cafeState.served += 1;
     cafePlaySound("serve");
     const leveled = cafeAddXp(xpGain);
     cafeShowMessage(
-      `เสิร์ฟถูกต้อง! ได้รับ ${reward} เหรียญ +${xpGain} EXP${leveled ? " · เลเวลอัป!" : ""}`,
+      `เสิร์ฟถูกต้อง! ${customerName} ได้รับอาหารแล้ว จ่าย ${reward} เหรียญ +${xpGain} EXP${leveled ? " · เลเวลอัป!" : ""}`,
       true
     );
+    cafeAnimateCustomerOut();
+    cafeOrder = null;
     cafeTray = { drink: null, dessert: null };
-    cafeOrder = createCafeOrder();
+    cafePrep = null;
     saveCafeState();
     renderCafe();
     cafeUpdateMissions();
+    cafeTutorialFire("served");
   });
 
   document.getElementById("cafe-save-layout").addEventListener("click", () => {
@@ -4362,7 +5395,23 @@ if (document.getElementById("cafe-game")) {
     const target = document.getElementById("cafe-decor-section");
     if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
     cafePlaySound("click");
-    cafeShowMessage("เลื่อนมาที่ร้านค้าตกแต่งร้านแล้ว เลือกของที่ชอบได้เลย");
+    cafeShowMessage("เลือกซื้อของตกแต่ง แล้วกด \"จัดโซนของตกแต่ง\" ที่มุมภายในร้านเพื่อวางของได้เลย");
+  });
+
+  document.getElementById("cafe-toggle-decor").addEventListener("click", () => {
+    cafeEnsureAudio();
+    cafeDecorMode = !cafeDecorMode;
+    cafeSelectedDecor = null;
+    cafePlaySound("click");
+    renderCafeInterior();
+    if (cafeDecorMode) {
+      cafeShowMessage("โหมดจัดร้าน: แตะของในแถบด้านล่าง แล้วแตะช่องในร้านที่ต้องการวาง");
+      const interior = document.getElementById("cafe-interior");
+      if (interior && interior.scrollIntoView) interior.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else {
+      saveCafeState();
+      cafeShowMessage("บันทึกรูปแบบร้านเรียบร้อยแล้ว", true);
+    }
   });
 
   function renderSettingsOptions() {
@@ -4469,44 +5518,95 @@ if (document.getElementById("cafe-game")) {
     cafeSettingsMessage("บันทึกการตั้งค่าเรียบร้อยแล้ว", true);
   });
 
-  document.getElementById("cafe-replay-tutorial").addEventListener("click", () => {
-    cafeCloseModal("cafe-settings-modal");
+  function cafeRestartTutorial() {
+    document.querySelectorAll(".cafe-modal").forEach((modal) => {
+      modal.hidden = true;
+    });
+    cafeResetCustomerVisual();
+    cafeOrder = null;
+    cafeTray = { drink: null, dessert: null };
+    cafePrep = null;
+    cafeDecorMode = false;
+    cafeSelectedDecor = null;
     cafeState.tutorialStep = 0;
     saveCafeState();
     cafeShowPlayArea();
-    if (!cafeOrder) {
-      cafeOrder = createCafeOrder();
-      renderCafe();
-    }
+    renderCafe();
     cafeStartTutorial();
-  });
+  }
+
+  document.getElementById("cafe-replay-tutorial").addEventListener("click", cafeRestartTutorial);
+  document.getElementById("cafe-guide-replay-tutorial").addEventListener("click", cafeRestartTutorial);
+
+  function cafeGuideArt(art, extraClass = "") {
+    const item = art || {};
+    return `<div class="cafe-guide-art${extraClass ? " " + extraClass : ""}" aria-hidden="true">
+      <span class="cafe-art-orbit orbit-a">${cafeEsc(item.left || "✨")}</span>
+      <span class="cafe-art-main">${cafeEsc(item.main || "☕")}</span>
+      <span class="cafe-art-orbit orbit-b">${cafeEsc(item.right || "✨")}</span>
+    </div>`;
+  }
+
+  function cafeUpdateGuideSpeech(tabId, animate = false) {
+    const speech = document.getElementById("cafe-guide-speech");
+    if (speech) speech.textContent = CAFE_GUIDE_SPEECH[tabId] || CAFE_GUIDE_SPEECH.steps;
+    if (!animate) return;
+    const bubble = speech ? speech.closest(".cafe-guide-bubble") : null;
+    const mascot = document.querySelector(".cafe-mascot-guide");
+    if (bubble) {
+      bubble.classList.remove("cafe-bubble-pop");
+      void bubble.offsetWidth;
+      bubble.classList.add("cafe-bubble-pop");
+    }
+    if (mascot) {
+      mascot.classList.remove("cafe-mascot-talk");
+      void mascot.offsetWidth;
+      mascot.classList.add("cafe-mascot-talk");
+    }
+  }
 
   function renderGuideTabs() {
     const box = document.getElementById("cafe-guide-tabs");
-    const tabs = [{ id: "steps", label: "ภาพรวม 8 ขั้นตอน" }, ...CAFE_GUIDE_CATEGORIES.map((c) => ({ id: c.id, label: c.title }))];
+    const tabs = [
+      { id: "steps", icon: "📖", label: "ภาพรวม 8 ขั้นตอน" },
+      ...CAFE_GUIDE_CATEGORIES.map((category) => ({ id: category.id, icon: category.icon, label: category.title })),
+    ];
     box.innerHTML = tabs
-      .map((tab) => `<button type="button" class="cafe-guide-tab${cafeGuideTab === tab.id ? " active" : ""}" data-cafe-guide-tab="${tab.id}">${cafeEsc(tab.label)}</button>`)
+      .map((tab) => `<button type="button" class="cafe-guide-tab${cafeGuideTab === tab.id ? " active" : ""}" data-cafe-guide-tab="${tab.id}" role="tab" aria-selected="${cafeGuideTab === tab.id ? "true" : "false"}"><span class="cafe-guide-tab-icon" aria-hidden="true">${cafeEsc(tab.icon)}</span>${cafeEsc(tab.label)}</button>`)
       .join("");
   }
 
   function renderGuideContent() {
     const box = document.getElementById("cafe-guide-content");
     if (cafeGuideTab === "steps") {
-      box.innerHTML = `<p>นี่คือคู่มือ Mini Café แบบเข้าใจง่าย เริ่มจาก 8 ขั้นตอนหลัก แล้วค่อย ๆ ฝึกทำตามได้เลย</p>
-        <div class="cafe-guide-steps">${CAFE_GUIDE_STEPS.map((step) => `<div class="cafe-guide-step">
-          <span class="cafe-guide-step-art">${step.icon}</span>
-          <div><strong>${cafeEsc(step.title)}</strong><ul>${step.items.map((item) => `<li>${cafeEsc(item)}</li>`).join("")}</ul></div>
+      box.innerHTML = `<p class="cafe-guide-lead">นี่คือคู่มือ Mini Café แบบเข้าใจง่าย เริ่มจาก 8 ขั้นตอนหลัก แล้วค่อย ๆ ฝึกทำตามได้เลย</p>
+        <div class="cafe-guide-steps">${CAFE_GUIDE_STEPS.map((step, index) => `<div class="cafe-guide-step">
+          <div class="cafe-guide-art-wrap">${cafeGuideArt(step.art)}<span class="cafe-guide-step-num">${index + 1}</span></div>
+          <div class="cafe-guide-step-body">
+            <strong>${cafeEsc(step.title)}</strong>
+            <ul>${step.items.map((item) => `<li>${cafeEsc(item)}</li>`).join("")}</ul>
+            ${step.note ? `<p class="cafe-guide-step-note">${cafeEsc(step.note)}</p>` : ""}
+          </div>
         </div>`).join("")}</div>`;
       return;
     }
     const category = CAFE_GUIDE_CATEGORIES.find((item) => item.id === cafeGuideTab) || CAFE_GUIDE_CATEGORIES[0];
-    box.innerHTML = `<h4>${category.icon} ${cafeEsc(category.title)}</h4><ul>${category.lines.map((line) => `<li>${cafeEsc(line)}</li>`).join("")}</ul>`;
+    box.innerHTML = `<div class="cafe-guide-category-hero">
+        ${cafeGuideArt(category.art, "cafe-guide-art-lg")}
+        <div>
+          <h4>${category.icon} ${cafeEsc(category.title)}</h4>
+          <p>${cafeEsc(category.intro || "")}</p>
+        </div>
+      </div>
+      <ol class="cafe-guide-howto">${category.lines.map((line) => `<li>${cafeEsc(line)}</li>`).join("")}</ol>
+      ${category.tip ? `<div class="cafe-guide-tip"><span aria-hidden="true">💡</span><p>${cafeEsc(category.tip)}</p></div>` : ""}`;
   }
 
   function cafeOpenGuide(tab = "steps") {
     cafeGuideTab = tab;
     renderGuideTabs();
     renderGuideContent();
+    cafeUpdateGuideSpeech(tab, true);
     cafeOpenModal("cafe-guide-modal");
   }
 
@@ -4516,6 +5616,7 @@ if (document.getElementById("cafe-game")) {
     cafeGuideTab = tab.dataset.cafeGuideTab;
     renderGuideTabs();
     renderGuideContent();
+    cafeUpdateGuideSpeech(cafeGuideTab, true);
   });
 
   function cafeOpenMissions() {
@@ -4792,6 +5893,12 @@ if (document.getElementById("cafe-game")) {
     arrow.style.opacity = layer.hidden ? "0" : "1";
   }
 
+  function cafeTutorialFire(eventName) {
+    if (!cafeTutorialActive) return;
+    const step = CAFE_TUTORIAL_STEPS[cafeTutorialIndex];
+    if (step && step.action === "wait" && step.waitFor === eventName) cafeAdvanceTutorial();
+  }
+
   function cafeRenderTutorialStep() {
     if (!cafeTutorialActive) return;
     const step = CAFE_TUTORIAL_STEPS[cafeTutorialIndex];
@@ -4799,12 +5906,11 @@ if (document.getElementById("cafe-game")) {
       cafeFinishTutorial();
       return;
     }
-    if (cafeTutorialIndex >= 1 && cafeTutorialIndex <= 3 && !cafeOrder) {
-      cafeOrder = createCafeOrder();
-      cafeTray = { drink: null, dessert: null };
-      renderCafe();
-    }
     document.getElementById("cafe-tutorial-progress").textContent = `ขั้นที่ ${cafeTutorialIndex + 1} / ${CAFE_TUTORIAL_STEPS.length}`;
+    const dots = document.getElementById("cafe-tutorial-dots");
+    if (dots) {
+      dots.innerHTML = CAFE_TUTORIAL_STEPS.map((_, index) => `<span class="${index === cafeTutorialIndex ? "active" : index < cafeTutorialIndex ? "done" : ""}"></span>`).join("");
+    }
     document.getElementById("cafe-tutorial-title").textContent = step.title;
     document.getElementById("cafe-tutorial-text").textContent = typeof step.text === "function" ? step.text() : step.text;
     const nextBtn = document.getElementById("cafe-tutorial-next");
@@ -4820,9 +5926,9 @@ if (document.getElementById("cafe-game")) {
 
   function cafeStartTutorial() {
     let step = cafeState.tutorialStep;
-    if (step > 1 && step < 4) {
-      step = 1;
-      cafeState.tutorialStep = step;
+    if (step > 0 && step < 6) {
+      step = 0;
+      cafeState.tutorialStep = 0;
       saveCafeState();
     }
     if (step >= CAFE_TUTORIAL_STEPS.length) {
@@ -4831,10 +5937,6 @@ if (document.getElementById("cafe-game")) {
       return;
     }
     cafeShowPlayArea();
-    if (!cafeOrder) {
-      cafeOrder = createCafeOrder();
-      renderCafe();
-    }
     cafeTutorialIndex = step;
     cafeTutorialActive = true;
     document.getElementById("cafe-tutorial-layer").hidden = false;
@@ -4861,12 +5963,18 @@ if (document.getElementById("cafe-game")) {
     clearInterval(cafeTutorialTimer);
     document.getElementById("cafe-tutorial-layer").hidden = true;
     cafeState.tutorialStep = CAFE_TUTORIAL_STEPS.length;
-    if (!cafeState.tutorialRewardGiven) {
+    const gotReward = !cafeState.tutorialRewardGiven;
+    if (gotReward) {
       cafeState.tutorialRewardGiven = true;
       cafeState.coins += 25;
       cafeAddXp(30);
-      cafeShowMessage("ผ่านบทสอนแล้ว! รับรางวัล +25 เหรียญ +30 EXP และกดปุ่ม ? เพื่อดูวิธีเล่นได้ตลอด", true);
     }
+    cafeShowMessage(
+      gotReward
+        ? "ผ่านบทสอนแล้ว! รับรางวัล +25 เหรียญ +30 EXP และกดปุ่ม ? เพื่อดูวิธีเล่นได้ตลอด"
+        : "ทบทวนบทสอนครบแล้ว! กดปุ่ม ? เพื่อเปิดคู่มือได้ตลอดเวลา",
+      true
+    );
     saveCafeState();
     renderCafe();
     cafeUpdateMissions();
@@ -4968,12 +6076,12 @@ if (document.getElementById("cafe-game")) {
     } catch {
       cafeState = defaultCafeState();
     }
-    if (!cafeOrder) cafeOrder = createCafeOrder();
     renderCafe();
     cafeUpdateMissions();
     cafeLoadFriends();
   }
 
+  setInterval(cafeUpdateOrderTimer, 250);
   loadCafeState();
 }
 
@@ -6196,6 +7304,7 @@ if (document.getElementById("garden-game")) {
     ["basil", "โหระพา"], ["alyssum", "อะลิสซัม"], ["petunia", "พิทูเนีย"], ["poppy", "ป๊อปปี้"],
     ["buttercup", "บัตเตอร์คัพ"], ["dandelion", "แดนดิไลออน"], ["morningGlory", "มอร์นิ่งกลอรี่"], ["verbena", "เวอร์บีน่า"],
     ["babyBreath", "ยิบโซฟีล่า"], ["statice", "สแตติส"], ["chamomile", "คาโมมายล์"], ["smallShrub", "ไม้พุ่มเล็ก", "shrub"],
+    ["appleTree", "ต้นแอปเปิ้ล", "tree"],
   ];
   const DG_RARE_ENTRIES = [
     ["rose", "กุหลาบ"], ["tulip", "ทิวลิป"], ["lavender", "ลาเวนเดอร์"], ["peony", "พีโอนี"],
@@ -6203,6 +7312,7 @@ if (document.getElementById("garden-game")) {
     ["lotus", "บัว"], ["sakura", "ซากุระ"], ["orchid", "กล้วยไม้"], ["magnolia", "แมกโนเลีย"],
     ["camellia", "คามิลเลีย"], ["wisteria", "วิสทีเรีย"], ["gerbera", "เจอร์เบร่า"], ["anemone", "อนีโมนี"],
     ["ranunculus", "รานันคูลัส"], ["freesia", "ฟรีเซีย"], ["sweetPea", "สวีทพี"], ["mapleTree", "ต้นเมเปิล", "tree"],
+    ["peachTree", "ต้นท้อ", "tree"], ["willowTree", "ต้นหลิว", "tree"], ["sakuraTree", "ต้นซากุระ", "tree"],
   ];
   const DG_FANTASY_ENTRIES = [
     ["crystalRose", "Crystal Rose"], ["moonlightFlower", "Moonlight Flower"], ["rainbowTulip", "Rainbow Tulip"],
@@ -6212,6 +7322,7 @@ if (document.getElementById("garden-game")) {
     ["emeraldVine", "Emerald Vine"], ["sapphireBell", "Sapphire Bell"], ["fairyBell", "Fairy Bell"],
     ["phoenixFlower", "Phoenix Flower"], ["dragonOrchid", "Dragon Orchid"], ["spiritLotus", "Spirit Lotus"],
     ["celestialTree", "Celestial Tree", "tree"], ["wishingFlower", "Wishing Flower"],
+    ["rainbowTree", "Rainbow Tree", "tree"],
   ];
   const DG_DECOR_BASES = [
     ["cottage", "บ้านหลังเล็ก", "🏠"], ["pavilion", "ศาลา", "⛱️"], ["fountain", "น้ำพุ", "⛲"],
@@ -6244,8 +7355,13 @@ if (document.getElementById("garden-game")) {
     { id: "bigBasket", name: "ตะกร้าใหญ่", icon: "🧺", cost: 110, level: 5, desc: "เก็บเกี่ยวได้ EXP เพิ่ม +3" },
     { id: "goldenCan", name: "บัวรดน้ำทอง", icon: "🏺", cost: 140, level: 6, desc: "รดน้ำแล้วโตเร็วขึ้น +0.1" },
     { id: "magicGlove", name: "ถุงมือวิเศษ", icon: "🧤", cost: 180, level: 8, desc: "ขายดอกไม้ได้เหรียญเพิ่ม 20%" },
-    { id: "starWand", name: "ไม้เท้าดาว", icon: "🪄", cost: 250, level: 10, desc: "มีโอกาสค้นพบของลับมากขึ้น" },
-    { id: "fairyCompass", name: "เข็มทิศนางฟ้า", icon: "🧭", cost: 220, level: 12, desc: "ภารกิจประจำวันได้ EXP เพิ่ม" },
+    { id: "starWand", name: "ไม้เท้าดาว", icon: "🪄", cost: 250, level: 10, desc: "มีโอกาสค้นพบของลับมากขึ้น +15%" },
+    { id: "fairyCompass", name: "เข็มทิศนางฟ้า", icon: "🧭", cost: 220, level: 12, desc: "ภารกิจประจำวันได้ EXP เพิ่ม +5" },
+    { id: "luckyClover", name: "โคลเวอร์นำโชค", icon: "🍀", cost: 450, level: 20, desc: "มีโอกาส 15% เก็บเกี่ยวได้ผลผลิตเพิ่ม 1 ชิ้น" },
+    { id: "crystalHoe", name: "จอบคริสตัล", icon: "⛏️", cost: 700, level: 32, desc: "ขุดดินได้ EXP เพิ่ม +7" },
+    { id: "rainbowCan", name: "บัวรดน้ำสายรุ้ง", icon: "🌈", cost: 950, level: 45, desc: "รดน้ำได้บ่อยขึ้น และโตเร็วขึ้น +0.1" },
+    { id: "goldenSickle", name: "เคียวทอง", icon: "🌾", cost: 1300, level: 60, desc: "เก็บเกี่ยวได้ EXP เพิ่ม +10" },
+    { id: "fairyGreenhouse", name: "เรือนแก้วนางฟ้า", icon: "🏡", cost: 2000, level: 80, desc: "ต้นไม้ทุกต้นในสวนโตเร็วขึ้น 25%" },
   ];
   const DG_GARDEN_THEMES = [
     { id: "pastel", name: "สวนพาสเทล", icon: "☀️", cost: 0, level: 1 },
@@ -6253,6 +7369,11 @@ if (document.getElementById("garden-game")) {
     { id: "starry", name: "สวนดวงดาว", icon: "🌙", cost: 55, level: 3 },
     { id: "ocean", name: "สวนริมทะเล", icon: "🌊", cost: 80, level: 5 },
     { id: "moon", name: "สวนแสงจันทร์", icon: "✨", cost: 110, level: 7 },
+    { id: "candy", name: "สวนลูกกวาด", icon: "🍭", cost: 220, level: 18 },
+    { id: "aurora", name: "สวนแสงเหนือ", icon: "🌌", cost: 420, level: 32 },
+    { id: "crystal", name: "สวนคริสตัล", icon: "💎", cost: 700, level: 50 },
+    { id: "cloud", name: "สวนบนเมฆ", icon: "☁️", cost: 1000, level: 68 },
+    { id: "rainbow", name: "สวนสายรุ้ง", icon: "🌈", cost: 1500, level: 85 },
   ];
   const DG_MISSION_DEFS = [
     { id: "dig", title: "ขุดดิน 3 ช่อง", target: 3, coins: 30, xp: 20 },
@@ -6275,14 +7396,31 @@ if (document.getElementById("garden-game")) {
       entries.forEach((entry, i) => {
         const index = out.length;
         const [id, name, type = "flower"] = entry;
-        const fantasy = tier === "fantasy";
-        const rare = tier === "rare";
-        const level = fantasy ? 6 + (i % 15) : rare ? 2 + (i % 7) : 1;
-        const growSeconds = fantasy ? 60 + (i % 6) * 15 : rare ? 30 + (i % 5) * 10 : 12 + (i % 5) * 5;
-        const sellPrice = fantasy ? 65 + i * 4 : rare ? 24 + i * 2 : 7 + (i % 7);
-        const xp = fantasy ? 45 + i * 2 : rare ? 16 + i : 6 + (i % 5);
-        const cost = fantasy ? 120 + i * 8 : rare ? 25 + i * 3 : 0;
-        const shop = fantasy ? "special" : type === "tree" ? "tree" : "seed";
+        let level;
+        let growSeconds;
+        let sellPrice;
+        let xp;
+        let cost;
+        if (tier === "common") {
+          level = 1;
+          growSeconds = 8 + i * 2;
+          sellPrice = 8 + i;
+          xp = 4 + i;
+          cost = 0;
+        } else if (tier === "rare") {
+          level = 2 + Math.floor(i / 2);
+          growSeconds = 32 + i * 5;
+          sellPrice = 35 + i * 3;
+          xp = 28 + i * 2;
+          cost = 30 + i * 5;
+        } else {
+          level = 10 + i * 4;
+          growSeconds = 70 + i * 12;
+          sellPrice = 110 + i * 8;
+          xp = 60 + i * 4;
+          cost = 160 + i * 10;
+        }
+        const shop = type === "tree" ? "tree" : tier === "fantasy" ? "special" : "seed";
         out.push({
           id, name, type, tier, shop, level, growSeconds, sellPrice, xp, cost,
           petals: 5 + (index % 7),
@@ -6291,7 +7429,7 @@ if (document.getElementById("garden-game")) {
           colorB: DG_PALETTE[(index * 5 + 4) % DG_PALETTE.length],
           leaf: ["#7ccf8a", "#6bbf95", "#8fd6a0", "#5fb38b"][index % 4],
           center: ["#ffe066", "#ffd166", "#fff2b0", "#ffb86b"][index % 4],
-          glow: fantasy,
+          glow: tier === "fantasy",
         });
       });
     };
@@ -6303,20 +7441,17 @@ if (document.getElementById("garden-game")) {
 
   function dgBuildDecor() {
     const out = DG_LEGACY_DECOR.map((item) => ({ ...item, legacy: true }));
-    let index = out.length;
-    DG_DECOR_BASES.forEach(([baseId, baseName, icon]) => {
-      DG_DECOR_COLORS.forEach(([colorId, colorName, color]) => {
-        const level = 1 + Math.floor((index - DG_LEGACY_DECOR.length) / 6);
+    DG_DECOR_BASES.forEach(([baseId, baseName, icon], baseIndex) => {
+      DG_DECOR_COLORS.forEach(([colorId, colorName, color], colorIndex) => {
         out.push({
           id: baseId + "_" + colorId,
           name: baseName + "สี" + colorName,
           icon,
           color,
-          level: Math.min(level, 14),
-          cost: 22 + index * 3,
+          level: Math.min(96, 1 + baseIndex * 4 + colorIndex * 2),
+          cost: 18 + baseIndex * 10 + colorIndex * 4,
           desc: baseName + "สำหรับตกแต่งสวน",
         });
-        index++;
       });
     });
     return out;
@@ -6345,8 +7480,13 @@ if (document.getElementById("garden-game")) {
   let dgVisitId = null;
   let dgVisitMessageText = "";
   let dgDigAnimTile = null;
+  let dgDigTimer = null;
   let dgSaveTimer = null;
+  let dgSaveInFlight = null;
+  let dgSaveQueued = false;
+  let dgSaveDirty = false;
   let dgDiscoveryTimer = null;
+  let dgLevelUpTimer = null;
 
   function dgEsc(value) {
     return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -6439,19 +7579,24 @@ if (document.getElementById("garden-game")) {
         if (decorIds.has(id)) base.decorOwned[id] = (base.decorOwned[id] || 0) + 1;
       });
     }
-    const usedTiles = new Set();
+    const usedSlots = new Set();
     const usedUids = new Set();
     if (Array.isArray(raw.placedDecor)) {
       raw.placedDecor.forEach((entry, idx) => {
         if (!entry || !decorIds.has(entry.id)) return;
         const tile = Number(entry.tile);
         if (!Number.isInteger(tile) || tile < 0 || tile >= DG_SIZE * DG_SIZE) return;
-        if (usedTiles.has(tile)) return;
+        const gardenId =
+          validGardens.has(entry.gardenId) && base.unlockedGardens.includes(entry.gardenId)
+            ? entry.gardenId
+            : base.currentGarden;
+        const slotKey = gardenId + ":" + tile;
+        if (usedSlots.has(slotKey)) return;
         let uid = typeof entry.uid === "string" && entry.uid ? entry.uid : "decor-" + idx + "-" + Date.now();
         if (usedUids.has(uid)) uid = uid + "-" + idx;
-        usedTiles.add(tile);
+        usedSlots.add(slotKey);
         usedUids.add(uid);
-        base.placedDecor.push({ uid, id: entry.id, tile });
+        base.placedDecor.push({ uid, id: entry.id, tile, gardenId });
       });
     }
     base.gardenTiles = {};
@@ -6516,6 +7661,11 @@ if (document.getElementById("garden-game")) {
     return dgState.gardenTiles[gardenId];
   }
 
+  function dgCurrentPlacedDecor() {
+    const gardenId = dgState.currentGarden;
+    return dgState.placedDecor.filter((entry) => (entry.gardenId || gardenId) === gardenId);
+  }
+
   function dgTileZone(tileIndex) {
     const row = Math.floor(tileIndex / DG_SIZE);
     const col = tileIndex % DG_SIZE;
@@ -6549,32 +7699,115 @@ if (document.getElementById("garden-game")) {
     if (box) box.textContent = text;
   }
 
-  function dgSaveState() {
+  function dgFlushSave(keepalive = false) {
     clearTimeout(dgSaveTimer);
-    dgSaveTimer = setTimeout(async () => {
-      try {
-        await api("/api/garden-state", { method: "PUT", body: { state: dgState } });
-      } catch (error) {
+    dgSaveTimer = null;
+    if (!dgSaveDirty) return dgSaveInFlight || Promise.resolve();
+    if (dgSaveInFlight) {
+      dgSaveQueued = true;
+      return dgSaveInFlight;
+    }
+    dgSaveDirty = false;
+    const task = api("/api/garden-state", {
+      method: "PUT",
+      body: { state: dgState },
+      keepalive: Boolean(keepalive),
+    })
+      .catch((error) => {
+        dgSaveDirty = true;
         dgShowMessage(error.message || "บันทึกสวนไม่สำเร็จ");
-      }
-    }, 160);
+      })
+      .finally(() => {
+        if (dgSaveInFlight === task) dgSaveInFlight = null;
+        if (dgSaveQueued || dgSaveDirty) {
+          dgSaveQueued = false;
+          if (!dgSaveTimer) dgSaveTimer = setTimeout(() => dgFlushSave(), 80);
+        }
+      });
+    dgSaveInFlight = task;
+    return task;
+  }
+
+  function dgSaveState() {
+    dgSaveDirty = true;
+    clearTimeout(dgSaveTimer);
+    dgSaveTimer = setTimeout(() => dgFlushSave(), 160);
+  }
+
+  function dgFlushSaveOnLeave() {
+    if (!dgSaveDirty) return;
+    clearTimeout(dgSaveTimer);
+    dgSaveTimer = null;
+    dgSaveDirty = false;
+    try {
+      fetch("/api/garden-state", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: dgState }),
+        cache: "no-store",
+        keepalive: true,
+      }).catch(() => {});
+    } catch {
+      dgSaveDirty = true;
+    }
   }
 
   function dgLevelReward(level) {
-    return 10 + level * 2;
+    const base = 10 + level * 2;
+    return level % 10 === 0 ? base + 100 : base;
+  }
+
+  function dgUnlocksAtLevel(level) {
+    const unlocks = [];
+    DG_PLANTS.filter((p) => p.level === level).forEach((p) => unlocks.push(p.name));
+    DG_DECORS.filter((d) => d.level === level).forEach((d) => unlocks.push(d.name));
+    DG_TOOLS.filter((t) => t.level === level && t.cost > 0).forEach((t) => unlocks.push(t.name));
+    const zoneIdx = DG_ZONE_LEVELS.indexOf(level);
+    if (zoneIdx >= 0) unlocks.push(DG_ZONE_NAMES[zoneIdx]);
+    DG_GARDEN_THEMES.filter((g) => g.level === level && g.cost > 0).forEach((g) => unlocks.push(g.name));
+    return unlocks;
+  }
+
+  function dgShowLevelUp(level, gainedCoins) {
+    const toast = document.getElementById("dg-levelup-toast");
+    if (!toast) return;
+    const unlocks = dgUnlocksAtLevel(level);
+    document.getElementById("dg-levelup-title").textContent = `🎉 เลเวลอัปเป็น Lv.${level}!`;
+    const rewardText = `รับรางวัล +${gainedCoins} เหรียญ`;
+    if (unlocks.length) {
+      const shown = unlocks.slice(0, 5).join(", ");
+      const more = unlocks.length > 5 ? ` และอีก ${unlocks.length - 5} รายการ` : "";
+      document.getElementById("dg-levelup-text").textContent = `${rewardText} · ปลดล็อก: ${shown}${more}`;
+    } else {
+      document.getElementById("dg-levelup-text").textContent = rewardText;
+    }
+    toast.hidden = false;
+    clearTimeout(dgLevelUpTimer);
+    dgLevelUpTimer = setTimeout(() => {
+      toast.hidden = true;
+    }, 8000);
   }
 
   function dgAddXp(amount) {
+    if (dgState.level >= DG_MAX_LEVEL) {
+      dgState.xp = 0;
+      return 0;
+    }
     dgState.xp += amount;
     let leveled = 0;
+    let gainedCoins = 0;
     while (dgState.level < DG_MAX_LEVEL && dgState.xp >= dgXpNeeded(dgState.level)) {
       dgState.xp -= dgXpNeeded(dgState.level);
       dgState.level += 1;
-      dgState.coins += dgLevelReward(dgState.level);
+      const reward = dgLevelReward(dgState.level);
+      dgState.coins += reward;
+      gainedCoins += reward;
       leveled += 1;
     }
+    if (dgState.level >= DG_MAX_LEVEL) dgState.xp = 0;
     if (leveled > 0) {
-      dgShowMessage(`เลเวลอัปเป็น Lv.${dgState.level}! รับรางวัล +${dgLevelReward(dgState.level)} เหรียญ และปลดล็อกของใหม่`, true);
+      dgShowMessage(`เลเวลอัปเป็น Lv.${dgState.level}! รับรางวัล +${gainedCoins} เหรียญ และปลดล็อกของใหม่`, true);
+      dgShowLevelUp(dgState.level, gainedCoins);
     }
     return leveled;
   }
@@ -6582,7 +7815,8 @@ if (document.getElementById("garden-game")) {
   function dgPlantProgress(plant) {
     const def = DG_PLANT_BY_ID.get(plant.kind);
     if (!def) return 1;
-    const elapsed = Date.now() - plant.plantedAt;
+    const speed = dgHasTool("fairyGreenhouse") ? 1.25 : 1;
+    const elapsed = (Date.now() - plant.plantedAt) * speed;
     return Math.max(0, Math.min(1, elapsed / (def.growSeconds * 1000) + (plant.boost || 0)));
   }
 
@@ -6594,7 +7828,126 @@ if (document.getElementById("garden-game")) {
     const glow = plant.glow
       ? `<circle cx="30" cy="26" r="24" fill="${c1}" opacity="0.2"/><circle cx="30" cy="26" r="17" fill="${c2}" opacity="0.18"/>`
       : "";
+    if (plant.id === "crystalRose") {
+      return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="30" cy="24" r="23" fill="#ffd6f2" opacity="0.3"/>
+        <path d="M30 56 Q27 44 30 30" fill="none" stroke="${leaf}" stroke-width="3.2" stroke-linecap="round"/>
+        <ellipse cx="21" cy="44" rx="7" ry="3.4" fill="${leaf}" transform="rotate(-28 21 44)"/>
+        <ellipse cx="39" cy="47" rx="7" ry="3.2" fill="${leaf}" transform="rotate(25 39 47)"/>
+        <polygon points="30,6 41,17 37,31 23,31 19,17" fill="${c1}" stroke="#ffffff" stroke-width="1.4"/>
+        <polygon points="30,6 30,31 23,31 19,17" fill="${c2}" opacity="0.82"/>
+        <polygon points="30,6 41,17 37,31 30,31" fill="#ffffff" opacity="0.35"/>
+        <polygon points="30,12 36,18 34,27 26,27 24,18" fill="#ffffff" opacity="0.28"/>
+        <circle cx="30" cy="20" r="3.4" fill="#ffffff" opacity="0.85"/>
+      </svg>`;
+    }
+    if (plant.id === "moonlightFlower") {
+      return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="30" cy="24" r="24" fill="#cfe4ff" opacity="0.32"/>
+        <path d="M30 56 Q28 43 30 31" fill="none" stroke="${leaf}" stroke-width="3.2" stroke-linecap="round"/>
+        <ellipse cx="21" cy="45" rx="7" ry="3.4" fill="${leaf}" transform="rotate(-28 21 45)"/>
+        <ellipse cx="39" cy="48" rx="7" ry="3.2" fill="${leaf}" transform="rotate(25 39 48)"/>
+        <circle cx="30" cy="22" r="13" fill="${c1}" opacity="0.45"/>
+        <path d="M36 9 A13 13 0 1 0 44 31 A10 10 0 1 1 36 9 Z" fill="#fff5b8" stroke="#ffffff" stroke-width="1"/>
+        <path d="M18 13 L20 18 L25 20 L20 22 L18 27 L16 22 L11 20 L16 18 Z" fill="#ffffff" opacity="0.9"/>
+        <circle cx="42" cy="13" r="1.8" fill="#ffffff"/>
+      </svg>`;
+    }
+    if (plant.id === "rainbowTulip") {
+      return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="30" cy="24" r="23" fill="#ffe6f4" opacity="0.35"/>
+        <path d="M30 56 Q28 45 30 33" fill="none" stroke="${leaf}" stroke-width="3.4" stroke-linecap="round"/>
+        <ellipse cx="20" cy="45" rx="8" ry="3.6" fill="${leaf}" transform="rotate(-30 20 45)"/>
+        <ellipse cx="40" cy="47" rx="8" ry="3.4" fill="${leaf}" transform="rotate(28 40 47)"/>
+        <path d="M18 31 Q17 15 30 12 Q43 15 42 31 Q30 38 18 31 Z" fill="${c1}"/>
+        <path d="M24 31 Q23 16 30 12 Q37 16 36 31 Q30 35 24 31 Z" fill="#ffb3d1"/>
+        <path d="M30 31 Q29 16 30 12 Q31 16 30 31 Z" fill="#ffd166" opacity="0.95"/>
+        <path d="M18 31 Q20 24 23 22 M42 31 Q40 23 37 21" fill="none" stroke="#ffffff" stroke-width="1.4" opacity="0.7"/>
+        <circle cx="21" cy="22" r="1.6" fill="#9bdcff"/>
+        <circle cx="39" cy="22" r="1.6" fill="#c8b6ff"/>
+      </svg>`;
+    }
+    if (plant.id === "starFlower") {
+      const pts = [];
+      for (let i = 0; i < 12; i++) {
+        const angle = (Math.PI * 2 * i) / 12 - Math.PI / 2;
+        const radius = i % 2 === 0 ? 16 : 7.5;
+        pts.push(`${(30 + Math.cos(angle) * radius).toFixed(1)},${(23 + Math.sin(angle) * radius).toFixed(1)}`);
+      }
+      return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="30" cy="23" r="25" fill="#fff0b8" opacity="0.3"/>
+        <path d="M30 56 Q27 44 30 33" fill="none" stroke="${leaf}" stroke-width="3.2" stroke-linecap="round"/>
+        <ellipse cx="21" cy="45" rx="7" ry="3.4" fill="${leaf}" transform="rotate(-28 21 45)"/>
+        <ellipse cx="39" cy="48" rx="7" ry="3.2" fill="${leaf}" transform="rotate(25 39 48)"/>
+        <polygon points="${pts.join(" ")}" fill="${c1}" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round"/>
+        <circle cx="30" cy="23" r="6" fill="${c2}"/>
+        <circle cx="30" cy="23" r="3" fill="${center}"/>
+        <circle cx="28" cy="21" r="1.2" fill="#ffffff" opacity="0.8"/>
+      </svg>`;
+    }
+    if (plant.id === "galaxyTree") {
+      return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="30" cy="24" r="25" fill="#7c5cff" opacity="0.28"/>
+        <rect x="27" y="34" width="6" height="21" rx="3" fill="#6c5b8f"/>
+        <circle cx="30" cy="24" r="17" fill="#3f3a7a"/>
+        <circle cx="23" cy="21" r="8" fill="#6c63d8" opacity="0.85"/>
+        <circle cx="37" cy="27" r="8" fill="#b06ad8" opacity="0.8"/>
+        <path d="M23 26 Q30 12 39 22 Q32 34 22 29" fill="none" stroke="#9fe4ff" stroke-width="2" opacity="0.8"/>
+        <circle cx="20" cy="14" r="1.7" fill="#fff5b8"/>
+        <circle cx="42" cy="13" r="1.9" fill="#ffffff"/>
+        <circle cx="37" cy="36" r="1.5" fill="#fff5b8"/>
+        <circle cx="17" cy="31" r="1.4" fill="#9fe4ff"/>
+        <circle cx="45" cy="26" r="1.4" fill="#ffffff"/>
+      </svg>`;
+    }
+    if (plant.id === "celestialTree") {
+      return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="30" cy="24" r="25" fill="#a9d8ff" opacity="0.28"/>
+        <rect x="27" y="35" width="6" height="20" rx="3" fill="#8a7b6a"/>
+        <circle cx="30" cy="25" r="17" fill="#5c7ac9"/>
+        <circle cx="21" cy="28" r="10" fill="#8ab6ee" opacity="0.85"/>
+        <circle cx="39" cy="22" r="10" fill="#c2a4f5" opacity="0.85"/>
+        <path d="M38 10 A11 11 0 1 0 45 27 A8.5 8.5 0 1 1 38 10 Z" fill="#fff4b0"/>
+        <circle cx="21" cy="14" r="1.6" fill="#ffffff"/>
+        <circle cx="44" cy="36" r="1.4" fill="#fff4b0"/>
+        <circle cx="15" cy="33" r="1.3" fill="#ffffff"/>
+      </svg>`;
+    }
+    if (plant.id === "rainbowTree") {
+      return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="30" cy="24" r="25" fill="#ffe6f4" opacity="0.35"/>
+        <rect x="27" y="35" width="6" height="20" rx="3" fill="#a97b5a"/>
+        <circle cx="24" cy="25" r="11" fill="#ff9ec4"/>
+        <circle cx="35" cy="22" r="11" fill="#ffe066"/>
+        <circle cx="37" cy="31" r="10" fill="#9bdcff"/>
+        <circle cx="25" cy="34" r="10" fill="#b8f0c0"/>
+        <circle cx="30" cy="16" r="9" fill="#c8b6ff" opacity="0.9"/>
+        <circle cx="30" cy="26" r="4" fill="#ffffff" opacity="0.8"/>
+      </svg>`;
+    }
     if (plant.type === "tree") {
+      const style = plant.shape % 3;
+      if (style === 1) {
+        return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">${glow}
+          <rect x="27" y="34" width="6" height="21" rx="3" fill="#9a6b4a"/>
+          <ellipse cx="30" cy="24" rx="14" ry="18" fill="${c1}"/>
+          <ellipse cx="24" cy="26" rx="8" ry="12" fill="${c2}" opacity="0.82"/>
+          <circle cx="24" cy="20" r="2.6" fill="${center}"/>
+          <circle cx="35" cy="17" r="2.6" fill="${center}"/>
+          <circle cx="33" cy="31" r="2.6" fill="${center}"/>
+          <circle cx="22" cy="33" r="2.4" fill="${center}"/>
+        </svg>`;
+      }
+      if (style === 2) {
+        return `<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">${glow}
+          <rect x="27" y="42" width="6" height="13" rx="2.5" fill="#8f5f40"/>
+          <polygon points="30,7 43,26 17,26" fill="${c1}"/>
+          <polygon points="30,19 47,38 13,38" fill="${c2}"/>
+          <polygon points="30,13 36,24 24,24" fill="#ffffff" opacity="0.2"/>
+          <circle cx="24" cy="32" r="2.2" fill="${center}"/>
+          <circle cx="37" cy="29" r="2.2" fill="${center}"/>
+        </svg>`;
+      }
       const blossoms = [];
       for (let i = 0; i < 5; i++) {
         const angle = (Math.PI * 2 * i) / 5;
@@ -6657,16 +8010,23 @@ if (document.getElementById("garden-game")) {
     const butterflyCount = Object.values(dgState.butterflies || {}).reduce((sum, n) => sum + n, 0);
     document.getElementById("dg-butterfly-count").textContent = String(butterflyCount);
     const need = dgXpNeeded(dgState.level);
-    document.getElementById("dg-xp-text").textContent = `${dgState.xp} / ${need} EXP · Lv.${dgState.level}`;
-    document.getElementById("dg-xp-fill").style.width = Math.min(100, Math.round((dgState.xp / need) * 100)) + "%";
+    const isMax = dgState.level >= DG_MAX_LEVEL;
+    document.getElementById("dg-xp-text").textContent = isMax
+      ? `MAX Lv.${DG_MAX_LEVEL}`
+      : `${dgState.xp} / ${need} EXP · Lv.${dgState.level}`;
+    document.getElementById("dg-xp-fill").style.width = isMax
+      ? "100%"
+      : Math.min(100, Math.round((dgState.xp / need) * 100)) + "%";
     document.getElementById("dg-garden-name").textContent = dgState.gardenName;
     const theme = DG_GARDEN_BY_ID.get(dgState.currentGarden) || DG_GARDEN_THEMES[0];
     document.getElementById("dg-selected-garden-chip").textContent = `${theme.icon} ${theme.name}`;
+    const scene = document.getElementById("dg-scene");
+    if (scene) scene.dataset.theme = theme.id;
   }
 
   function dgRenderGrid() {
     const tiles = dgCurrentTiles();
-    const placedByTile = new Map(dgState.placedDecor.map((entry) => [entry.tile, entry]));
+    const placedByTile = new Map(dgCurrentPlacedDecor().map((entry) => [entry.tile, entry]));
     let html = "";
     for (let index = 0; index < DG_SIZE * DG_SIZE; index++) {
       const unlocked = dgTileUnlocked(index);
@@ -6698,10 +8058,21 @@ if (document.getElementById("garden-game")) {
       } else {
         cls += " dug";
       }
-      html += `<button type="button" class="${cls}" data-dg-tile="${index}" aria-label="ช่องที่ ${index + 1}">${inner}</button>`;
+      html += `<button type="button" class="${cls}" data-dg-tile="${index}" style="--tile-delay:${((index % 8) * 0.22).toFixed(2)}s" aria-label="ช่องที่ ${index + 1}">${inner}</button>`;
     }
     dgGrid.innerHTML = html;
     dgRenderSelectedSeedChip();
+  }
+
+  function dgPlayDigAnim(index) {
+    dgDigAnimTile = index;
+    clearTimeout(dgDigTimer);
+    dgDigTimer = setTimeout(() => {
+      if (dgDigAnimTile === index) {
+        dgDigAnimTile = null;
+        dgRenderGrid();
+      }
+    }, 480);
   }
 
   function dgRenderSelectedSeedChip() {
@@ -6761,10 +8132,12 @@ if (document.getElementById("garden-game")) {
     const box = document.getElementById("dg-missions");
     box.innerHTML = DG_MISSION_DEFS.map((mission) => {
       const progress = Math.min(mission.target, dgState.missions.progress[mission.id] || 0);
-      const done = Boolean(dgState.missions.claimed[mission.id]) || progress >= mission.target;
+      const claimed = Boolean(dgState.missions.claimed[mission.id]);
+      const done = claimed || progress >= mission.target;
+      const progressText = claimed ? "สำเร็จ · รับรางวัลแล้ว" : `${progress} / ${mission.target}`;
       return `<div class="dg-mission${done ? " done" : ""}">
         <span class="dg-mission-check">✓</span>
-        <span class="dg-mission-body"><span class="dg-mission-title">${dgEsc(mission.title)}</span><br><span class="dg-mission-progress">${progress} / ${mission.target}</span></span>
+        <span class="dg-mission-body"><span class="dg-mission-title">${dgEsc(mission.title)}</span><br><span class="dg-mission-progress">${progressText}</span></span>
         <span class="dg-mission-reward">+${mission.coins}🪙 +${mission.xp} EXP</span>
       </div>`;
     }).join("");
@@ -6867,10 +8240,6 @@ if (document.getElementById("garden-game")) {
     const seeds = Object.keys(dgState.seeds).filter((id) => DG_PLANT_BY_ID.has(id) && dgState.seeds[id] > 0);
     if (dgSelectedSeed && DG_PLANT_BY_ID.has(dgSelectedSeed) && (dgState.seeds[dgSelectedSeed] || 0) > 0) {
       const plant = DG_PLANT_BY_ID.get(dgSelectedSeed);
-      if (dgState.level < plant.level && plant.tier !== "fantasy") {
-        dgShowMessage(`เมล็ดนี้แนะนำที่เลเวล ${plant.level} ขึ้นไป`);
-        return;
-      }
       tile.dug = true;
       tile.plant = { kind: plant.id, plantedAt: Date.now(), boost: 0, lastWatered: 0 };
       dgState.seeds[plant.id] -= 1;
@@ -6888,19 +8257,30 @@ if (document.getElementById("garden-game")) {
     dgShowMessage("เลือกเมล็ดพันธุ์จากกระเป๋าก่อนปลูกนะ");
   }
 
+  function dgWaterCooldown() {
+    return dgHasTool("rainbowCan") ? 2500 : 4000;
+  }
+
+  function dgWaterBoostAdd() {
+    return 0.2 + (dgHasTool("goldenCan") ? 0.1 : 0) + (dgHasTool("rainbowCan") ? 0.1 : 0);
+  }
+
   function dgWaterPlant(tile, tileIndex) {
     const plant = tile.plant;
     const now = Date.now();
+    if (dgPlantProgress(plant) >= 1) {
+      dgShowMessage("ต้นนี้โตเต็มที่แล้ว กดเพื่อเก็บเกี่ยวได้เลย");
+      return;
+    }
     if ((plant.boost || 0) >= 0.8) {
       dgShowMessage("ต้นนี้รดน้ำเต็มที่แล้ว รอให้โตเต็มที่นะ");
       return;
     }
-    if (now - (plant.lastWatered || 0) < 4000) {
+    if (now - (plant.lastWatered || 0) < dgWaterCooldown()) {
       dgHint("รอสักครู่ก่อนรดน้ำต้นนี้อีกครั้ง");
       return;
     }
-    const boostAdd = 0.2 + (dgHasTool("goldenCan") ? 0.1 : 0);
-    plant.boost = Math.min(0.8, (plant.boost || 0) + boostAdd);
+    plant.boost = Math.min(0.8, (plant.boost || 0) + dgWaterBoostAdd());
     plant.lastWatered = now;
     dgAddXp(2);
     dgProgressMission("water", 1);
@@ -6910,32 +8290,109 @@ if (document.getElementById("garden-game")) {
     dgRenderAll();
   }
 
+  function dgHarvestXpBonus() {
+    if (dgHasTool("goldenSickle")) return 10;
+    if (dgHasTool("bigBasket")) return 3;
+    return 0;
+  }
+
   function dgHarvestPlant(tile, tileIndex) {
     const plant = tile.plant;
     if (!plant) return;
     const def = DG_PLANT_BY_ID.get(plant.kind);
     tile.plant = null;
-    dgState.harvested[plant.kind] = (dgState.harvested[plant.kind] || 0) + 1;
-    const xp = def.xp + (dgHasTool("bigBasket") ? 3 : 0);
+    let amount = 1;
+    const lucky = dgHasTool("luckyClover") && Math.random() < 0.15;
+    if (lucky) amount = 2;
+    dgState.harvested[plant.kind] = (dgState.harvested[plant.kind] || 0) + amount;
+    const xp = def.xp + dgHarvestXpBonus();
     dgAddXp(xp);
     dgProgressMission("harvest", 1);
     dgAddButterflyChance();
-    dgShowMessage(`เก็บเกี่ยว ${def.name} แล้ว! ใส่ตะกร้าและได้ +${xp} EXP`, true);
+    dgShowMessage(
+      lucky
+        ? `โชคดี! เก็บเกี่ยว ${def.name} ได้ 2 ชิ้น และ +${xp} EXP`
+        : `เก็บเกี่ยว ${def.name} แล้ว! ใส่ตะกร้าและได้ +${xp} EXP`,
+      true
+    );
+    dgSaveState();
+    dgRenderAll();
+  }
+
+  function dgWaterAllPlants() {
+    const tiles = dgCurrentTiles();
+    const now = Date.now();
+    const cooldown = dgWaterCooldown();
+    const boostAdd = dgWaterBoostAdd();
+    let watered = 0;
+    Object.keys(tiles).forEach((key) => {
+      const tile = tiles[key];
+      const plant = tile?.plant;
+      if (!plant) return;
+      if (dgPlantProgress(plant) >= 1) return;
+      if ((plant.boost || 0) >= 0.8) return;
+      if (now - (plant.lastWatered || 0) < cooldown) return;
+      plant.boost = Math.min(0.8, (plant.boost || 0) + boostAdd);
+      plant.lastWatered = now;
+      watered += 1;
+    });
+    if (!watered) {
+      dgShowMessage("ยังไม่มีต้นไม้ที่ต้องรดน้ำตอนนี้");
+      return;
+    }
+    dgAddXp(watered * 2);
+    dgProgressMission("water", watered);
+    dgAddButterflyChance();
+    dgShowMessage(`รดน้ำต้นไม้ทั้งหมด ${watered} ต้น! ได้ +${watered * 2} EXP`, true);
+    dgSaveState();
+    dgRenderAll();
+  }
+
+  function dgHarvestAllPlants() {
+    const tiles = dgCurrentTiles();
+    let total = 0;
+    let kinds = 0;
+    let xp = 0;
+    Object.keys(tiles).forEach((key) => {
+      const tile = tiles[key];
+      const plant = tile?.plant;
+      if (!plant) return;
+      if (dgPlantProgress(plant) < 1) return;
+      const def = DG_PLANT_BY_ID.get(plant.kind);
+      if (!def) return;
+      tile.plant = null;
+      let amount = 1;
+      if (dgHasTool("luckyClover") && Math.random() < 0.15) amount = 2;
+      dgState.harvested[plant.kind] = (dgState.harvested[plant.kind] || 0) + amount;
+      total += amount;
+      kinds += 1;
+      xp += def.xp + dgHarvestXpBonus();
+    });
+    if (!total) {
+      dgShowMessage("ยังไม่มีต้นไม้ที่โตเต็มที่ให้เก็บเกี่ยว");
+      return;
+    }
+    dgAddXp(xp);
+    dgProgressMission("harvest", total);
+    dgAddButterflyChance();
+    dgShowMessage(`เก็บเกี่ยวผลผลิตทั้งหมด ${total} ชิ้นจาก ${kinds} ต้น! ได้ +${xp} EXP`, true);
     dgSaveState();
     dgRenderAll();
   }
 
   function dgPlaceDecorOnTile(tileIndex) {
-    const tile = dgCurrentTiles()[tileIndex];
+    const tiles = dgCurrentTiles();
+    const tile = tiles[tileIndex];
+    const placedHere = dgCurrentPlacedDecor().find((entry) => entry.tile === tileIndex);
     if (tile?.plant) {
       dgShowMessage("ช่องนี้มีต้นไม้อยู่ วางของตกแต่งไม่ได้");
       return;
     }
-    if (dgState.placedDecor.some((entry) => entry.tile === tileIndex)) {
-      dgShowMessage("ช่องนี้มีของตกแต่งวางอยู่แล้ว");
-      return;
-    }
     if (dgPendingDecorId) {
+      if (placedHere) {
+        dgShowMessage("ช่องนี้มีของตกแต่งวางอยู่แล้ว");
+        return;
+      }
       const decor = DG_DECOR_BY_ID.get(dgPendingDecorId);
       if (!decor) return;
       const placedCount = dgState.placedDecor.filter((entry) => entry.id === decor.id).length;
@@ -6945,10 +8402,16 @@ if (document.getElementById("garden-game")) {
         dgPendingDecorId = null;
         return;
       }
-      if (!dgCurrentTiles()[tileIndex]) dgCurrentTiles()[tileIndex] = { dug: false, plant: null };
-      dgState.placedDecor.push({ uid: "d-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6), id: decor.id, tile: tileIndex });
+      if (!tiles[tileIndex]) tiles[tileIndex] = { dug: false, plant: null };
+      dgState.placedDecor.push({
+        uid: "d-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+        id: decor.id,
+        tile: tileIndex,
+        gardenId: dgState.currentGarden,
+      });
       dgPendingDecorId = null;
       dgSelectedPlacedUid = null;
+      dgHint("");
       dgShowMessage(`วาง ${decor.name} ในสวนแล้ว!`, true);
       dgSaveState();
       dgRenderAll();
@@ -6956,29 +8419,35 @@ if (document.getElementById("garden-game")) {
     }
     if (dgMovingDecorUid) {
       const moving = dgState.placedDecor.find((entry) => entry.uid === dgMovingDecorUid);
-      if (!moving) return;
+      if (!moving) {
+        dgMovingDecorUid = null;
+        return;
+      }
       if (moving.tile === tileIndex) {
         dgMovingDecorUid = null;
         dgHint("");
+        dgShowMessage("ยกเลิกการย้ายของตกแต่งแล้ว");
+        dgRenderGrid();
         return;
       }
-      if (dgState.placedDecor.some((entry) => entry.tile === tileIndex && entry.uid !== moving.uid)) {
+      if (placedHere && placedHere.uid !== moving.uid) {
         dgShowMessage("ช่องนี้มีของตกแต่งวางอยู่แล้ว");
         return;
       }
       moving.tile = tileIndex;
+      moving.gardenId = moving.gardenId || dgState.currentGarden;
       dgMovingDecorUid = null;
       dgSelectedPlacedUid = null;
       document.getElementById("dg-decor-action-bar").hidden = true;
+      dgHint("");
       dgShowMessage("ย้ายของตกแต่งเรียบร้อยแล้ว", true);
       dgSaveState();
       dgRenderAll();
       return;
     }
-    const placed = dgState.placedDecor.find((entry) => entry.tile === tileIndex);
-    if (placed) {
-      dgSelectedPlacedUid = placed.uid;
-      const decor = DG_DECOR_BY_ID.get(placed.id);
+    if (placedHere) {
+      dgSelectedPlacedUid = placedHere.uid;
+      const decor = DG_DECOR_BY_ID.get(placedHere.id);
       document.getElementById("dg-decor-action-name").textContent = decor ? `${decor.icon} ${decor.name}` : "ของตกแต่ง";
       document.getElementById("dg-decor-action-bar").hidden = false;
       dgRenderGrid();
@@ -6997,7 +8466,7 @@ if (document.getElementById("garden-game")) {
     }
     const tiles = dgCurrentTiles();
     const tile = tiles[tileIndex];
-    const placed = dgState.placedDecor.find((entry) => entry.tile === tileIndex);
+    const placed = dgCurrentPlacedDecor().find((entry) => entry.tile === tileIndex);
     if (placed) {
       dgPlaceDecorOnTile(tileIndex);
       return;
@@ -7008,11 +8477,8 @@ if (document.getElementById("garden-game")) {
     }
     if (!tile || !tile.dug) {
       tiles[tileIndex] = { dug: true, plant: null };
-      dgDigAnimTile = tileIndex;
-      setTimeout(() => {
-        dgDigAnimTile = null;
-      }, 500);
-      const xp = 5 + (dgHasTool("silverHoe") ? 2 : 0);
+      dgPlayDigAnim(tileIndex);
+      const xp = 5 + (dgHasTool("crystalHoe") ? 7 : dgHasTool("silverHoe") ? 2 : 0);
       dgAddXp(xp);
       dgProgressMission("dig", 1);
       dgRollDiscovery(false);
@@ -7064,66 +8530,101 @@ if (document.getElementById("garden-game")) {
     dgRenderAll();
   }
 
+  function dgShopStatus(text, success = true) {
+    const box = document.getElementById("dg-shop-status");
+    if (!box) return;
+    box.textContent = text || "";
+    box.className = "dg-form-message" + (text && !success ? " error" : "");
+  }
+
+  function dgRefreshShopWallet() {
+    const box = document.getElementById("dg-shop-coins");
+    if (box) box.textContent = dgState.coins.toLocaleString("th-TH");
+  }
+
   function dgBuysSeed(plantId) {
     const plant = DG_PLANT_BY_ID.get(plantId);
-    if (!plant) return;
+    if (!plant) return false;
     if (plant.cost === 0) {
       dgState.seeds[plantId] = (dgState.seeds[plantId] || 0) + 1;
-      dgShowMessage(`รับเมล็ด ${plant.name} ฟรี 1 เมล็ด!`, true);
+      const text = `รับเมล็ด ${plant.name} ฟรี 1 เมล็ด!`;
+      dgShopStatus(text, true);
+      dgShowMessage(text, true);
       dgSaveState();
       dgRenderAll();
-      return;
+      return true;
     }
     if (dgState.level < plant.level) {
-      dgShowMessage(`เมล็ดนี้ปลดล็อกที่เลเวล ${plant.level}${plant.tier === "fantasy" ? " หรือค้นพบจากของลับ" : ""}`);
-      return;
+      const text = `เมล็ดนี้ปลดล็อกที่เลเวล ${plant.level}${plant.tier === "fantasy" ? " หรือค้นพบจากของลับ" : ""}`;
+      dgShopStatus(text, false);
+      dgShowMessage(text);
+      return false;
     }
     if (dgState.coins < plant.cost) {
-      dgShowMessage(`เหรียญไม่พอ ต้องใช้ ${plant.cost} เหรียญ`);
-      return;
+      const text = `เหรียญไม่พอ ต้องใช้ ${plant.cost} เหรียญ`;
+      dgShopStatus(text, false);
+      dgShowMessage(text);
+      return false;
     }
     dgState.coins -= plant.cost;
     dgState.seeds[plantId] = (dgState.seeds[plantId] || 0) + 1;
-    dgShowMessage(`ซื้อเมล็ด ${plant.name} แล้ว 1 เมล็ด`, true);
+    const text = `ซื้อเมล็ด ${plant.name} แล้ว 1 เมล็ด`;
+    dgShopStatus(text, true);
+    dgShowMessage(text, true);
     dgSaveState();
     dgRenderAll();
+    return true;
   }
 
   function dgBuyDecor(decorId) {
     const decor = DG_DECOR_BY_ID.get(decorId);
-    if (!decor) return;
+    if (!decor) return false;
     if (dgState.level < decor.level) {
-      dgShowMessage(`ของตกแต่งนี้ปลดล็อกที่เลเวล ${decor.level}`);
-      return;
+      const text = `ของตกแต่งนี้ปลดล็อกที่เลเวล ${decor.level}`;
+      dgShopStatus(text, false);
+      dgShowMessage(text);
+      return false;
     }
     if (dgState.coins < decor.cost) {
-      dgShowMessage(`เหรียญไม่พอ ต้องใช้ ${decor.cost} เหรียญ`);
-      return;
+      const text = `เหรียญไม่พอ ต้องใช้ ${decor.cost} เหรียญ`;
+      dgShopStatus(text, false);
+      dgShowMessage(text);
+      return false;
     }
     dgState.coins -= decor.cost;
     dgState.decorOwned[decorId] = (dgState.decorOwned[decorId] || 0) + 1;
     dgProgressMission("buyDecor", 1);
-    dgShowMessage(`ซื้อ ${decor.name} แล้ว! ไปวางในสวนได้ที่ปุ่มของตกแต่ง`, true);
+    const text = `ซื้อ ${decor.name} แล้ว! ไปวางในสวนได้ที่ปุ่มของตกแต่ง`;
+    dgShopStatus(text, true);
+    dgShowMessage(text, true);
     dgSaveState();
     dgRenderAll();
+    return true;
   }
 
   function dgBuyTool(toolId) {
     const tool = DG_TOOL_BY_ID.get(toolId);
-    if (!tool || dgState.tools.includes(toolId)) return;
+    if (!tool || dgState.tools.includes(toolId)) return false;
     if (dgState.level < tool.level) {
-      dgShowMessage(`เครื่องมือนี้ปลดล็อกที่เลเวล ${tool.level}`);
-      return;
+      const text = `เครื่องมือนี้ปลดล็อกที่เลเวล ${tool.level}`;
+      dgShopStatus(text, false);
+      dgShowMessage(text);
+      return false;
     }
     if (dgState.coins < tool.cost) {
-      dgShowMessage(`เหรียญไม่พอ ต้องใช้ ${tool.cost} เหรียญ`);
-      return;
+      const text = `เหรียญไม่พอ ต้องใช้ ${tool.cost} เหรียญ`;
+      dgShopStatus(text, false);
+      dgShowMessage(text);
+      return false;
     }
     dgState.coins -= tool.cost;
     dgState.tools.push(toolId);
-    dgShowMessage(`ซื้อ ${tool.name} แล้ว! มีผลกับสวนทันที`, true);
+    const text = `ซื้อ ${tool.name} แล้ว! มีผลกับสวนทันที`;
+    dgShopStatus(text, true);
+    dgShowMessage(text, true);
     dgSaveState();
     dgRenderAll();
+    return true;
   }
 
   function dgRenderShopTabs() {
@@ -7159,7 +8660,7 @@ if (document.getElementById("garden-game")) {
           return `<div class="dg-shop-card${locked ? " locked" : ""}">
             <span class="dg-shop-icon">${dgPlantSvg(plant)}</span>
             <span class="dg-shop-name">${dgEsc(plant.name)}</span>
-            <span class="dg-shop-meta">${tierLabel} · Lv.${plant.level}<br>โต ${plant.growSeconds} วิ · ขาย ${plant.sellPrice}🪙 · ${plant.xp} EXP<br>มีเมล็ดในกระเป๋า ×${ownedSeeds}</span>
+            <span class="dg-shop-meta">${tierLabel} · ต้องเลเวล ${plant.level}<br>ราคา ${plant.cost ? plant.cost + "🪙" : "ฟรี"} · โต ${plant.growSeconds} วิ<br>ขาย ${plant.sellPrice}🪙 · ${plant.xp} EXP · มีเมล็ด ×${ownedSeeds}</span>
             ${action}
           </div>`;
         })
@@ -7176,7 +8677,7 @@ if (document.getElementById("garden-game")) {
         return `<div class="dg-shop-card${locked ? " locked" : ""}">
           <span class="dg-shop-icon">${dgDecorSvg(decor)}</span>
           <span class="dg-shop-name">${dgEsc(decor.name)}</span>
-          <span class="dg-shop-meta">Lv.${decor.level} · มีอยู่ ×${ownedCount}<br>${dgEsc(decor.desc)}</span>
+          <span class="dg-shop-meta">ต้องเลเวล ${decor.level} · ราคา ${decor.cost}🪙<br>มีอยู่ ×${ownedCount}<br>${dgEsc(decor.desc)}</span>
           ${action}
         </div>`;
       }).join("");
@@ -7192,7 +8693,7 @@ if (document.getElementById("garden-game")) {
       return `<div class="dg-shop-card${locked && !owned ? " locked" : ""}">
         <span class="dg-shop-icon dg-tool-icon">${tool.icon}</span>
         <span class="dg-shop-name">${dgEsc(tool.name)}</span>
-        <span class="dg-shop-meta">Lv.${tool.level}${tool.cost ? " · " + tool.cost + "🪙" : " · ฟรี"}<br>${dgEsc(tool.desc)}</span>
+        <span class="dg-shop-meta">ต้องเลเวล ${tool.level} · ราคา ${tool.cost ? tool.cost + "🪙" : "ฟรี"}<br>${dgEsc(tool.desc)}</span>
         ${action}
       </div>`;
     }).join("");
@@ -7200,6 +8701,8 @@ if (document.getElementById("garden-game")) {
 
   function dgOpenShop(tab = "seed") {
     dgShopTab = tab;
+    dgShopStatus("");
+    dgRefreshShopWallet();
     dgRenderShopTabs();
     dgRenderShopContent();
     document.getElementById("dg-shop-modal").hidden = false;
@@ -7237,13 +8740,7 @@ if (document.getElementById("garden-game")) {
     const box = document.getElementById("dg-level-list");
     const rows = [];
     for (let level = 1; level <= DG_MAX_LEVEL; level++) {
-      const unlocks = [];
-      DG_PLANTS.filter((p) => p.level === level).forEach((p) => unlocks.push(p.name));
-      DG_DECORS.filter((d) => d.level === level).forEach((d) => unlocks.push(d.name));
-      DG_TOOLS.filter((t) => t.level === level && t.cost > 0).forEach((t) => unlocks.push(t.name));
-      const zoneIdx = DG_ZONE_LEVELS.indexOf(level);
-      if (zoneIdx >= 0) unlocks.push(DG_ZONE_NAMES[zoneIdx]);
-      DG_GARDEN_THEMES.filter((g) => g.level === level && g.cost > 0).forEach((g) => unlocks.push(g.name));
+      const unlocks = dgUnlocksAtLevel(level);
       let unlockText = "";
       if (unlocks.length) {
         const shown = unlocks.slice(0, 5).join(", ");
@@ -7260,9 +8757,15 @@ if (document.getElementById("garden-game")) {
 
   function dgSnapshotHtml(snapshot) {
     const tiles = snapshot.tiles && typeof snapshot.tiles === "object" ? snapshot.tiles : {};
-    const placed = Array.isArray(snapshot.placedDecor) ? snapshot.placedDecor : [];
+    const currentGarden = typeof snapshot.currentGarden === "string" ? snapshot.currentGarden : "";
+    const placed = (Array.isArray(snapshot.placedDecor) ? snapshot.placedDecor : []).filter((entry) => {
+      if (!entry) return false;
+      if (!currentGarden) return true;
+      return !entry.gardenId || entry.gardenId === currentGarden;
+    });
     const placedByTile = new Map(placed.map((entry) => [Number(entry.tile), entry]));
-    let html = `<div class="dg-preview-grid">`;
+    const theme = currentGarden || dgState.currentGarden || "pastel";
+    let html = `<div class="dg-preview-grid" data-theme="${dgEsc(theme)}">`;
     for (let index = 0; index < DG_SIZE * DG_SIZE; index++) {
       const zone = dgTileZone(index);
       const unlocked = (Number(snapshot.level) || 1) >= DG_ZONE_LEVELS[zone];
@@ -7312,14 +8815,15 @@ if (document.getElementById("garden-game")) {
     const preview = document.getElementById("dg-showcase-preview");
     const heartsBox = document.getElementById("dg-showcase-hearts");
     try {
+      await dgFlushSave();
       const data = await api("/api/garden-social/me");
       document.getElementById("dg-garden-name-input").value = dgState.gardenName;
       heartsBox.textContent = `❤️ หัวใจที่ได้รับจากเพื่อน: ${data.hearts || 0} ดวง`;
-      preview.innerHTML = `<p class="dg-preview-title">${dgEsc(data.gardenName || dgState.gardenName)} · Lv.${dgState.level}</p><div class="dg-preview-box">${dgSnapshotHtml({ ...data, tiles: dgCurrentTiles(), placedDecor: dgState.placedDecor, level: dgState.level })}</div>`;
+      preview.innerHTML = `<p class="dg-preview-title">${dgEsc(data.gardenName || dgState.gardenName)} · Lv.${dgState.level}</p><div class="dg-preview-box">${dgSnapshotHtml({ ...data, tiles: dgCurrentTiles(), placedDecor: dgState.placedDecor, level: dgState.level, currentGarden: dgState.currentGarden })}</div>`;
       dgRenderGardenSwitch();
     } catch {
       heartsBox.textContent = "";
-      preview.innerHTML = `<div class="dg-preview-box">${dgSnapshotHtml({ tiles: dgCurrentTiles(), placedDecor: dgState.placedDecor, level: dgState.level })}</div>`;
+      preview.innerHTML = `<div class="dg-preview-box">${dgSnapshotHtml({ tiles: dgCurrentTiles(), placedDecor: dgState.placedDecor, level: dgState.level, currentGarden: dgState.currentGarden })}</div>`;
       dgRenderGardenSwitch();
     }
   }
@@ -7459,6 +8963,9 @@ if (document.getElementById("garden-game")) {
 
   document.getElementById("dg-sell-all").addEventListener("click", dgSellAll);
 
+  document.getElementById("dg-water-all").addEventListener("click", dgWaterAllPlants);
+  document.getElementById("dg-harvest-all").addEventListener("click", dgHarvestAllPlants);
+
   document.getElementById("dg-move-decor").addEventListener("click", () => {
     if (!dgSelectedPlacedUid) return;
     dgMovingDecorUid = dgSelectedPlacedUid;
@@ -7510,6 +9017,8 @@ if (document.getElementById("garden-game")) {
     const modal = document.getElementById("dg-tutorial-modal");
     document.getElementById("dg-tutorial-title").textContent = firstTime ? "ยินดีต้อนรับสู่ Dreamy Garden" : "วิธีเล่น Dreamy Garden";
     document.getElementById("dg-tutorial-start").textContent = firstTime ? "เริ่มเล่นเลย" : "เข้าใจแล้ว";
+    const skipBtn = modal.querySelector('[data-dg-close="dg-tutorial-modal"]');
+    if (skipBtn) skipBtn.textContent = firstTime ? "ข้ามก่อน" : "ปิด";
     modal.hidden = false;
   }
 
@@ -7525,6 +9034,7 @@ if (document.getElementById("garden-game")) {
     const tab = event.target.closest("[data-dg-shop-tab]");
     if (!tab) return;
     dgShopTab = tab.dataset.dgShopTab;
+    dgShopStatus("");
     dgRenderShopTabs();
     dgRenderShopContent();
   });
@@ -7534,18 +9044,21 @@ if (document.getElementById("garden-game")) {
     if (seedBtn) {
       dgBuysSeed(seedBtn.dataset.dgBuySeed);
       dgRenderShopContent();
+      dgRefreshShopWallet();
       return;
     }
     const decorBtn = event.target.closest("[data-dg-buy-decor]");
     if (decorBtn) {
       dgBuyDecor(decorBtn.dataset.dgBuyDecor);
       dgRenderShopContent();
+      dgRefreshShopWallet();
       return;
     }
     const toolBtn = event.target.closest("[data-dg-buy-tool]");
     if (toolBtn) {
       dgBuyTool(toolBtn.dataset.dgBuyTool);
       dgRenderShopContent();
+      dgRefreshShopWallet();
     }
   });
 
@@ -7632,6 +9145,7 @@ if (document.getElementById("garden-game")) {
       return;
     }
     try {
+      await dgFlushSave();
       const result = await api("/api/garden-social/me", { method: "PUT", body: { gardenName: name } });
       dgState.gardenName = result.gardenName || name;
       dgSaveState();
@@ -7687,6 +9201,16 @@ if (document.getElementById("garden-game")) {
 
   document.getElementById("dg-discovery-close").addEventListener("click", () => {
     document.getElementById("dg-discovery-toast").hidden = true;
+  });
+
+  document.getElementById("dg-levelup-close").addEventListener("click", () => {
+    document.getElementById("dg-levelup-toast").hidden = true;
+    clearTimeout(dgLevelUpTimer);
+  });
+
+  window.addEventListener("pagehide", dgFlushSaveOnLeave);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) dgFlushSaveOnLeave();
   });
 
   document.querySelectorAll("[data-dg-close]").forEach((button) => {

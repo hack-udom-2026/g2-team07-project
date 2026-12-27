@@ -72,7 +72,25 @@
         <span class="dg-tool-chip" id="dg-selected-seed-chip">🌱 ยังไม่ได้เลือกเมล็ด</span>
         <span class="dg-tool-chip" id="dg-selected-garden-chip">สวนพาสเทล</span>
       </div>
-      <div id="dg-scene" class="dg-scene">
+      <div class="dg-quick-actions">
+        <button type="button" id="dg-water-all" class="dg-secondary-btn">💧 รดน้ำทั้งหมด</button>
+        <button type="button" id="dg-harvest-all" class="dg-secondary-btn">✨ เก็บเกี่ยวทั้งหมด</button>
+      </div>
+      <div id="dg-scene" class="dg-scene" data-theme="pastel">
+        <div class="dg-ambient" aria-hidden="true">
+          <span class="dg-sun"></span>
+          <span class="dg-cloud dg-cloud-1"></span>
+          <span class="dg-cloud dg-cloud-2"></span>
+          <span class="dg-bird dg-bird-1">🐦</span>
+          <span class="dg-bird dg-bird-2">🕊️</span>
+          <span class="dg-ambient-bf dg-bf-1">🦋</span>
+          <span class="dg-ambient-bf dg-bf-2">🦋</span>
+          <span class="dg-ambient-bf dg-bf-3">🦋</span>
+          <span class="dg-animal dg-animal-1">🐰</span>
+          <span class="dg-animal dg-animal-2">🐿️</span>
+          <span class="dg-animal dg-animal-3">🐱</span>
+          <span class="dg-bee">🐝</span>
+        </div>
         <div id="dg-grid" class="dg-grid" aria-label="แปลงสวน 8 คูณ 8"></div>
       </div>
       <div id="dg-decor-action-bar" class="dg-decor-action-bar" hidden>
@@ -111,6 +129,8 @@
         <h3 id="dg-shop-title">ร้านค้าสวนแห่งความฝัน</h3>
         <button type="button" class="dg-modal-close" data-dg-close="dg-shop-modal" aria-label="ปิด">✕</button>
       </div>
+      <p class="dg-shop-wallet">🪙 เหรียญของคุณ: <strong id="dg-shop-coins">0</strong></p>
+      <p id="dg-shop-status" class="dg-form-message" role="status" aria-live="polite"></p>
       <div id="dg-shop-tabs" class="dg-shop-tabs" role="tablist"></div>
       <div id="dg-shop-content" class="dg-shop-content"></div>
       <div class="dg-modal-actions">
@@ -215,6 +235,7 @@
         <div class="dg-tutorial-step"><span>3</span><div><strong>ปลูกต้นไม้</strong> แตะช่องที่ขุดแล้วเพื่อปลูกเมล็ดที่เลือกไว้</div></div>
         <div class="dg-tutorial-step"><span>4</span><div><strong>รดน้ำและเก็บเกี่ยว</strong> แตะต้นไม้เพื่อรดน้ำ เมื่อโตเต็มที่กดเก็บเกี่ยวใส่ตะกร้า</div></div>
         <div class="dg-tutorial-step"><span>5</span><div><strong>ขายผลผลิต</strong> ขายดอกไม้ในตะกร้าเพื่อรับเหรียญ ไปซื้อเมล็ดและของตกแต่ง</div></div>
+        <div class="dg-tutorial-step"><span>6</span><div><strong>ภารกิจและของลับ</strong> ทำภารกิจประจำวันและขุดดินเพื่อลุ้นรับเหรียญ เมล็ดหายาก และของตกแต่งลับ</div></div>
       </div>
       <p class="dg-modal-lead">เริ่มต้นด้วยสวนว่างเปล่า จอบ เหรียญเริ่มต้น และเมล็ดพันธุ์ทั่วไปฟรี!</p>
       <div class="dg-modal-actions">
@@ -222,6 +243,15 @@
         <button type="button" class="dg-secondary-btn" data-dg-close="dg-tutorial-modal">ข้ามก่อน</button>
       </div>
     </div>
+  </div>
+
+  <div id="dg-levelup-toast" class="dg-levelup-toast" hidden>
+    <div class="dg-levelup-icon" aria-hidden="true">🎉</div>
+    <div>
+      <strong id="dg-levelup-title">เลเวลอัป!</strong>
+      <p id="dg-levelup-text"></p>
+    </div>
+    <button type="button" id="dg-levelup-close" class="dg-secondary-btn">เยี่ยม!</button>
   </div>
 
   <div id="dg-discovery-toast" class="dg-discovery-toast" hidden>
