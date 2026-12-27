@@ -9,6 +9,7 @@ app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "same-origin");
   res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Cache-Control", "no-store");
   next();
 });
 
@@ -22,21 +23,24 @@ function ensureTables() {
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           title TEXT NOT NULL,
           due TEXT NOT NULL DEFAULT '',
-          exam TEXT NOT NULL DEFAULT ''
+          exam TEXT NOT NULL DEFAULT '',
+          user_id INTEGER NOT NULL DEFAULT 0
         )
       `),
       env.DB.prepare(`
         CREATE TABLE IF NOT EXISTS study_logs (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           seconds INTEGER NOT NULL,
-          at TEXT NOT NULL
+          at TEXT NOT NULL,
+          user_id INTEGER NOT NULL DEFAULT 0
         )
       `),
       env.DB.prepare(`
         CREATE TABLE IF NOT EXISTS notes (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           text TEXT NOT NULL,
-          at TEXT NOT NULL
+          at TEXT NOT NULL,
+          user_id INTEGER NOT NULL DEFAULT 0
         )
       `),
       env.DB.prepare(`
@@ -47,7 +51,8 @@ function ensureTables() {
           detail TEXT NOT NULL DEFAULT '',
           owner TEXT NOT NULL DEFAULT '',
           due TEXT NOT NULL DEFAULT '',
-          steps TEXT NOT NULL DEFAULT '[]'
+          steps TEXT NOT NULL DEFAULT '[]',
+          user_id INTEGER NOT NULL DEFAULT 0
         )
       `),
       env.DB.prepare(`
@@ -55,7 +60,8 @@ function ensureTables() {
           id TEXT PRIMARY KEY,
           day TEXT NOT NULL,
           period INTEGER NOT NULL,
-          subject TEXT NOT NULL DEFAULT ''
+          subject TEXT NOT NULL DEFAULT '',
+          user_id INTEGER NOT NULL DEFAULT 0
         )
       `),
       env.DB.prepare(`
@@ -70,7 +76,8 @@ function ensureTables() {
           hints INTEGER NOT NULL,
           score INTEGER NOT NULL,
           stars TEXT NOT NULL DEFAULT '',
-          at TEXT NOT NULL
+          at TEXT NOT NULL,
+          user_id INTEGER NOT NULL DEFAULT 0
         )
       `),
       env.DB.prepare(`
@@ -84,6 +91,7 @@ function ensureTables() {
           school TEXT NOT NULL DEFAULT '',
           grade TEXT NOT NULL DEFAULT '',
           avatar TEXT NOT NULL DEFAULT '🌸',
+          gender TEXT NOT NULL DEFAULT '',
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL
         )
@@ -106,16 +114,96 @@ function ensureTables() {
           created_at TEXT NOT NULL
         )
       `),
-    ]).catch((error) => {
-      tablesReady = null;
-      throw error;
-    });
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS cafe_states (
+          user_id INTEGER PRIMARY KEY,
+          state TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS garden_states (
+          user_id INTEGER PRIMARY KEY,
+          state TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS block_puzzle_scores (
+          user_id INTEGER PRIMARY KEY,
+          high_score INTEGER NOT NULL DEFAULT 0,
+          updated_at TEXT NOT NULL
+        )
+      `),
+    ])
+      .then(async (result) => {
+        const columns = [
+          ["users", "gender", "TEXT NOT NULL DEFAULT ''"],
+          ["homeworks", "user_id", "INTEGER NOT NULL DEFAULT 0"],
+          ["study_logs", "user_id", "INTEGER NOT NULL DEFAULT 0"],
+          ["notes", "user_id", "INTEGER NOT NULL DEFAULT 0"],
+          ["group_tasks", "user_id", "INTEGER NOT NULL DEFAULT 0"],
+          ["schedule", "user_id", "INTEGER NOT NULL DEFAULT 0"],
+          ["puzzle_results", "user_id", "INTEGER NOT NULL DEFAULT 0"],
+        ];
+        for (const [table, column, definition] of columns) {
+          try {
+            await env.DB.prepare(
+              `ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`
+            ).run();
+          } catch {
+            continue;
+          }
+        }
+        try {
+          const owner = await env.DB.prepare("SELECT MIN(id) AS id FROM users").first();
+          const ownerId = Number(owner?.id);
+          if (Number.isFinite(ownerId) && ownerId > 0) {
+            await env.DB.batch([
+              env.DB.prepare("UPDATE homeworks SET user_id = ? WHERE user_id = 0").bind(ownerId),
+              env.DB.prepare("UPDATE study_logs SET user_id = ? WHERE user_id = 0").bind(ownerId),
+              env.DB.prepare("UPDATE notes SET user_id = ? WHERE user_id = 0").bind(ownerId),
+              env.DB.prepare("UPDATE group_tasks SET user_id = ? WHERE user_id = 0").bind(ownerId),
+              env.DB.prepare("UPDATE schedule SET user_id = ? WHERE user_id = 0").bind(ownerId),
+              env.DB.prepare("UPDATE puzzle_results SET user_id = ? WHERE user_id = 0").bind(ownerId),
+            ]);
+            await env.DB.prepare(
+              "UPDATE schedule SET id = user_id || ':' || id WHERE id NOT LIKE '%:%'"
+            ).run();
+          }
+        } catch {
+          return result;
+        }
+        return result;
+      })
+      .catch((error) => {
+        tablesReady = null;
+        throw error;
+      });
   }
   return tablesReady;
 }
 
 function clean(value) {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function normalizeGender(value) {
+  const gender = clean(value);
+  return gender === "male" || gender === "female" ? gender : "";
+}
+
+function isAdmin(user) {
+  const adminEmail = typeof env?.ADMIN_EMAIL === "string" ? clean(env.ADMIN_EMAIL).toLowerCase() : "";
+  if (adminEmail) return String(user?.email || "").toLowerCase() === adminEmail;
+  return Number(user?.id) === 1;
+}
+
+async function findAccessibleRow(table, id, auth) {
+  const row = await env.DB.prepare(`SELECT * FROM ${table} WHERE id = ?`).bind(id).first();
+  if (!row) return null;
+  if (!isAdmin(auth.user) && Number(row.user_id) !== Number(auth.user.id)) return null;
+  return row;
 }
 
 function parseTask(row) {
@@ -234,6 +322,7 @@ function publicUser(row) {
     school: row.school,
     grade: row.grade,
     avatar: row.avatar,
+    gender: row.gender || "",
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -289,7 +378,9 @@ app.post("/api/auth/register", async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   const password = typeof req.body?.password === "string" ? req.body.password : "";
   const displayName = clean(req.body?.display_name) || email.split("@")[0] || "";
+  const gender = normalizeGender(req.body?.gender);
   if (!validEmail(email)) return res.status(400).json({ error: "อีเมลไม่ถูกต้อง" });
+  if (!gender) return res.status(400).json({ error: "กรุณาเลือกเพศ" });
   if (password.length < 8) {
     return res.status(400).json({ error: "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร" });
   }
@@ -306,10 +397,10 @@ app.post("/api/auth/register", async (req, res) => {
   let row;
   try {
     row = await env.DB.prepare(
-      `INSERT INTO users (email, password_hash, password_salt, display_name, bio, school, grade, avatar, created_at, updated_at)
-       VALUES (?, ?, ?, ?, '', '', '', '🌸', ?, ?) RETURNING *`
+      `INSERT INTO users (email, password_hash, password_salt, display_name, bio, school, grade, avatar, gender, created_at, updated_at)
+       VALUES (?, ?, ?, ?, '', '', '', '🌸', ?, ?, ?) RETURNING *`
     )
-      .bind(email, hash, salt, displayName, now, now)
+      .bind(email, hash, salt, displayName, gender, now, now)
       .first();
   } catch (error) {
     if (String(error?.message || "").includes("UNIQUE")) {
@@ -333,6 +424,15 @@ app.post("/api/auth/login", async (req, res) => {
   const { hash } = await hashPassword(password, user.password_salt);
   if (!safeEqual(hash, user.password_hash)) {
     return res.status(401).json({ error: "อีเมลหรือรหัสผ่านไม่ถูกต้อง" });
+  }
+  const gender = normalizeGender(req.body?.gender);
+  if (gender && gender !== user.gender) {
+    user.gender = gender;
+    await env.DB.prepare(
+      "UPDATE users SET gender = ?, updated_at = ? WHERE id = ?"
+    )
+      .bind(gender, new Date().toISOString(), user.id)
+      .run();
   }
   await createSession(req, res, user.id);
   res.json(publicUser(user));
@@ -441,7 +541,16 @@ app.put("/api/profile", async (req, res) => {
   if (bio.length > 300) return res.status(400).json({ error: "แนะนำตัวต้องไม่เกิน 300 ตัวอักษร" });
   if (school.length > 100) return res.status(400).json({ error: "ชื่อโรงเรียนยาวเกินไป" });
   if (grade.length > 40) return res.status(400).json({ error: "ระดับชั้นยาวเกินไป" });
-  if (avatar.length > 16) return res.status(400).json({ error: "อวาตาร์ยาวเกินไป" });
+  if (avatar.startsWith("data:")) {
+    if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(avatar)) {
+      return res.status(400).json({ error: "รูปโปรไฟล์ไม่ถูกต้อง" });
+    }
+    if (avatar.length > 120000) {
+      return res.status(400).json({ error: "รูปโปรไฟล์ใหญ่เกินไป" });
+    }
+  } else if (avatar.length > 16) {
+    return res.status(400).json({ error: "อวาตาร์ยาวเกินไป" });
+  }
   const now = new Date().toISOString();
   const row = await env.DB.prepare(
     `UPDATE users
@@ -449,6 +558,20 @@ app.put("/api/profile", async (req, res) => {
      WHERE id = ? RETURNING *`
   )
     .bind(displayName, bio, school, grade, avatar, now, auth.user.id)
+    .first();
+  res.json(publicUser(row));
+});
+
+app.put("/api/profile/gender", async (req, res) => {
+  const auth = await requireAuth(req, res);
+  if (!auth) return;
+  const gender = normalizeGender(req.body?.gender);
+  if (!gender) return res.status(400).json({ error: "กรุณาเลือกเพศ" });
+  const now = new Date().toISOString();
+  const row = await env.DB.prepare(
+    "UPDATE users SET gender = ?, updated_at = ? WHERE id = ? RETURNING *"
+  )
+    .bind(gender, now, auth.user.id)
     .first();
   res.json(publicUser(row));
 });
@@ -497,7 +620,10 @@ app.use("/api", async (req, res, next) => {
 
 app.get("/api/homeworks", async (req, res) => {
   await ensureTables();
-  const { results } = await env.DB.prepare("SELECT * FROM homeworks ORDER BY id").all();
+  const statement = isAdmin(req.auth.user)
+    ? env.DB.prepare("SELECT * FROM homeworks ORDER BY id")
+    : env.DB.prepare("SELECT * FROM homeworks WHERE user_id = ? ORDER BY id").bind(req.auth.user.id);
+  const { results } = await statement.all();
   res.json(results);
 });
 
@@ -506,9 +632,9 @@ app.post("/api/homeworks", async (req, res) => {
   const title = clean(req.body?.title);
   if (!title) return res.status(400).json({ error: "ต้องใส่ชื่อการบ้าน" });
   const row = await env.DB.prepare(
-    "INSERT INTO homeworks (title, due, exam) VALUES (?, ?, ?) RETURNING *"
+    "INSERT INTO homeworks (user_id, title, due, exam) VALUES (?, ?, ?, ?) RETURNING *"
   )
-    .bind(title, clean(req.body?.due), clean(req.body?.exam))
+    .bind(req.auth.user.id, title, clean(req.body?.due), clean(req.body?.exam))
     .first();
   res.status(201).json(row);
 });
@@ -516,7 +642,7 @@ app.post("/api/homeworks", async (req, res) => {
 app.put("/api/homeworks/:id", async (req, res) => {
   await ensureTables();
   const id = Number(req.params.id);
-  const current = await env.DB.prepare("SELECT * FROM homeworks WHERE id = ?").bind(id).first();
+  const current = await findAccessibleRow("homeworks", id, req.auth);
   if (!current) return res.status(404).json({ error: "ไม่พบการบ้าน" });
   const title = req.body?.title !== undefined ? clean(req.body.title) : current.title;
   if (!title) return res.status(400).json({ error: "ต้องใส่ชื่อการบ้าน" });
@@ -532,9 +658,10 @@ app.put("/api/homeworks/:id", async (req, res) => {
 
 app.delete("/api/homeworks/:id", async (req, res) => {
   await ensureTables();
-  const result = await env.DB.prepare("DELETE FROM homeworks WHERE id = ?")
-    .bind(Number(req.params.id))
-    .run();
+  const id = Number(req.params.id);
+  const current = await findAccessibleRow("homeworks", id, req.auth);
+  if (!current) return res.status(404).json({ error: "ไม่พบการบ้าน" });
+  const result = await env.DB.prepare("DELETE FROM homeworks WHERE id = ?").bind(id).run();
   if (result.meta.changes === 0) return res.status(404).json({ error: "ไม่พบการบ้าน" });
   res.status(204).end();
 });
@@ -543,7 +670,10 @@ app.delete("/api/homeworks/:id", async (req, res) => {
 
 app.get("/api/study-logs", async (req, res) => {
   await ensureTables();
-  const { results } = await env.DB.prepare("SELECT * FROM study_logs ORDER BY id").all();
+  const statement = isAdmin(req.auth.user)
+    ? env.DB.prepare("SELECT * FROM study_logs ORDER BY id")
+    : env.DB.prepare("SELECT * FROM study_logs WHERE user_id = ? ORDER BY id").bind(req.auth.user.id);
+  const { results } = await statement.all();
   res.json(results);
 });
 
@@ -555,9 +685,9 @@ app.post("/api/study-logs", async (req, res) => {
   }
   const at = clean(req.body?.at) || new Date().toISOString();
   const row = await env.DB.prepare(
-    "INSERT INTO study_logs (seconds, at) VALUES (?, ?) RETURNING *"
+    "INSERT INTO study_logs (user_id, seconds, at) VALUES (?, ?, ?) RETURNING *"
   )
-    .bind(Math.round(seconds), at)
+    .bind(req.auth.user.id, Math.round(seconds), at)
     .first();
   res.status(201).json(row);
 });
@@ -565,7 +695,7 @@ app.post("/api/study-logs", async (req, res) => {
 app.put("/api/study-logs/:id", async (req, res) => {
   await ensureTables();
   const id = Number(req.params.id);
-  const current = await env.DB.prepare("SELECT * FROM study_logs WHERE id = ?").bind(id).first();
+  const current = await findAccessibleRow("study_logs", id, req.auth);
   if (!current) return res.status(404).json({ error: "ไม่พบรายการอ่านหนังสือ" });
   const seconds =
     req.body?.seconds !== undefined ? Number(req.body.seconds) : current.seconds;
@@ -583,9 +713,10 @@ app.put("/api/study-logs/:id", async (req, res) => {
 
 app.delete("/api/study-logs/:id", async (req, res) => {
   await ensureTables();
-  const result = await env.DB.prepare("DELETE FROM study_logs WHERE id = ?")
-    .bind(Number(req.params.id))
-    .run();
+  const id = Number(req.params.id);
+  const current = await findAccessibleRow("study_logs", id, req.auth);
+  if (!current) return res.status(404).json({ error: "ไม่พบรายการอ่านหนังสือ" });
+  const result = await env.DB.prepare("DELETE FROM study_logs WHERE id = ?").bind(id).run();
   if (result.meta.changes === 0) {
     return res.status(404).json({ error: "ไม่พบรายการอ่านหนังสือ" });
   }
@@ -596,7 +727,10 @@ app.delete("/api/study-logs/:id", async (req, res) => {
 
 app.get("/api/notes", async (req, res) => {
   await ensureTables();
-  const { results } = await env.DB.prepare("SELECT * FROM notes ORDER BY id").all();
+  const statement = isAdmin(req.auth.user)
+    ? env.DB.prepare("SELECT * FROM notes ORDER BY id")
+    : env.DB.prepare("SELECT * FROM notes WHERE user_id = ? ORDER BY id").bind(req.auth.user.id);
+  const { results } = await statement.all();
   res.json(results);
 });
 
@@ -606,9 +740,9 @@ app.post("/api/notes", async (req, res) => {
   if (!text) return res.status(400).json({ error: "ต้องเขียนข้อความโน้ต" });
   const at = clean(req.body?.at) || new Date().toISOString();
   const row = await env.DB.prepare(
-    "INSERT INTO notes (text, at) VALUES (?, ?) RETURNING *"
+    "INSERT INTO notes (user_id, text, at) VALUES (?, ?, ?) RETURNING *"
   )
-    .bind(text, at)
+    .bind(req.auth.user.id, text, at)
     .first();
   res.status(201).json(row);
 });
@@ -616,7 +750,7 @@ app.post("/api/notes", async (req, res) => {
 app.put("/api/notes/:id", async (req, res) => {
   await ensureTables();
   const id = Number(req.params.id);
-  const current = await env.DB.prepare("SELECT * FROM notes WHERE id = ?").bind(id).first();
+  const current = await findAccessibleRow("notes", id, req.auth);
   if (!current) return res.status(404).json({ error: "ไม่พบโน้ต" });
   const text = req.body?.text !== undefined ? clean(req.body.text) : current.text;
   if (!text) return res.status(400).json({ error: "ต้องเขียนข้อความโน้ต" });
@@ -631,9 +765,10 @@ app.put("/api/notes/:id", async (req, res) => {
 
 app.delete("/api/notes/:id", async (req, res) => {
   await ensureTables();
-  const result = await env.DB.prepare("DELETE FROM notes WHERE id = ?")
-    .bind(Number(req.params.id))
-    .run();
+  const id = Number(req.params.id);
+  const current = await findAccessibleRow("notes", id, req.auth);
+  if (!current) return res.status(404).json({ error: "ไม่พบโน้ต" });
+  const result = await env.DB.prepare("DELETE FROM notes WHERE id = ?").bind(id).run();
   if (result.meta.changes === 0) return res.status(404).json({ error: "ไม่พบโน้ต" });
   res.status(204).end();
 });
@@ -642,7 +777,10 @@ app.delete("/api/notes/:id", async (req, res) => {
 
 app.get("/api/group-tasks", async (req, res) => {
   await ensureTables();
-  const { results } = await env.DB.prepare("SELECT * FROM group_tasks ORDER BY id").all();
+  const statement = isAdmin(req.auth.user)
+    ? env.DB.prepare("SELECT * FROM group_tasks ORDER BY id")
+    : env.DB.prepare("SELECT * FROM group_tasks WHERE user_id = ? ORDER BY id").bind(req.auth.user.id);
+  const { results } = await statement.all();
   res.json(results.map(parseTask));
 });
 
@@ -652,9 +790,10 @@ app.post("/api/group-tasks", async (req, res) => {
   if (!title) return res.status(400).json({ error: "ต้องใส่ชื่องานกลุ่ม" });
   const steps = Array.isArray(req.body?.steps) ? req.body.steps : [];
   const row = await env.DB.prepare(
-    "INSERT INTO group_tasks (title, subject, detail, owner, due, steps) VALUES (?, ?, ?, ?, ?, ?) RETURNING *"
+    "INSERT INTO group_tasks (user_id, title, subject, detail, owner, due, steps) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *"
   )
     .bind(
+      req.auth.user.id,
       title,
       clean(req.body?.subject),
       clean(req.body?.detail),
@@ -669,9 +808,7 @@ app.post("/api/group-tasks", async (req, res) => {
 app.put("/api/group-tasks/:id", async (req, res) => {
   await ensureTables();
   const id = Number(req.params.id);
-  const currentRow = await env.DB.prepare("SELECT * FROM group_tasks WHERE id = ?")
-    .bind(id)
-    .first();
+  const currentRow = await findAccessibleRow("group_tasks", id, req.auth);
   if (!currentRow) return res.status(404).json({ error: "ไม่พบงานกลุ่ม" });
   const current = parseTask(currentRow);
   const title = req.body?.title !== undefined ? clean(req.body.title) : current.title;
@@ -694,9 +831,10 @@ app.put("/api/group-tasks/:id", async (req, res) => {
 
 app.delete("/api/group-tasks/:id", async (req, res) => {
   await ensureTables();
-  const result = await env.DB.prepare("DELETE FROM group_tasks WHERE id = ?")
-    .bind(Number(req.params.id))
-    .run();
+  const id = Number(req.params.id);
+  const current = await findAccessibleRow("group_tasks", id, req.auth);
+  if (!current) return res.status(404).json({ error: "ไม่พบงานกลุ่ม" });
+  const result = await env.DB.prepare("DELETE FROM group_tasks WHERE id = ?").bind(id).run();
   if (result.meta.changes === 0) return res.status(404).json({ error: "ไม่พบงานกลุ่ม" });
   res.status(204).end();
 });
@@ -705,31 +843,45 @@ app.delete("/api/group-tasks/:id", async (req, res) => {
 
 app.get("/api/schedule", async (req, res) => {
   await ensureTables();
-  const { results } = await env.DB.prepare("SELECT * FROM schedule ORDER BY id").all();
-  res.json(results);
+  const statement = isAdmin(req.auth.user)
+    ? env.DB.prepare(
+        "SELECT * FROM schedule ORDER BY CASE WHEN user_id = ? THEN 1 ELSE 0 END, id"
+      ).bind(req.auth.user.id)
+    : env.DB.prepare("SELECT * FROM schedule WHERE user_id = ? ORDER BY id").bind(
+        req.auth.user.id
+      );
+  const { results } = await statement.all();
+  res.json(
+    results.map((row) => {
+      const rawId = String(row.id);
+      const separator = rawId.indexOf(":");
+      return { ...row, id: separator === -1 ? rawId : rawId.slice(separator + 1) };
+    })
+  );
 });
 
 app.put("/api/schedule/:id", async (req, res) => {
   await ensureTables();
-  const id = String(req.params.id);
+  const rawId = String(req.params.id);
+  const userId = req.auth.user.id;
+  const id = userId + ":" + rawId;
   const subject = clean(req.body?.subject);
-  const day = id.split("-")[0] || "";
-  const period = Number(id.split("-")[1]) || 0;
+  const day = rawId.split("-")[0] || "";
+  const period = Number(rawId.split("-")[1]) || 0;
   const row = await env.DB.prepare(
-    `INSERT INTO schedule (id, day, period, subject) VALUES (?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET subject = excluded.subject
+    `INSERT INTO schedule (user_id, id, day, period, subject) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET user_id = excluded.user_id, day = excluded.day, period = excluded.period, subject = excluded.subject
      RETURNING *`
   )
-    .bind(id, day, period, subject)
+    .bind(userId, id, day, period, subject)
     .first();
-  res.json(row);
+  res.json({ ...row, id: rawId });
 });
 
 app.delete("/api/schedule/:id", async (req, res) => {
   await ensureTables();
-  const result = await env.DB.prepare("DELETE FROM schedule WHERE id = ?")
-    .bind(String(req.params.id))
-    .run();
+  const id = req.auth.user.id + ":" + String(req.params.id);
+  const result = await env.DB.prepare("DELETE FROM schedule WHERE id = ?").bind(id).run();
   if (result.meta.changes === 0) return res.status(404).json({ error: "ไม่พบวิชาในตาราง" });
   res.status(204).end();
 });
@@ -738,9 +890,12 @@ app.delete("/api/schedule/:id", async (req, res) => {
 
 app.get("/api/puzzle-results", async (req, res) => {
   await ensureTables();
-  const { results } = await env.DB.prepare(
-    "SELECT * FROM puzzle_results ORDER BY id DESC"
-  ).all();
+  const statement = isAdmin(req.auth.user)
+    ? env.DB.prepare("SELECT * FROM puzzle_results ORDER BY id DESC")
+    : env.DB.prepare(
+        "SELECT * FROM puzzle_results WHERE user_id = ? ORDER BY id DESC"
+      ).bind(req.auth.user.id);
+  const { results } = await statement.all();
   res.json(results);
 });
 
@@ -749,10 +904,11 @@ app.post("/api/puzzle-results", async (req, res) => {
   const picture = clean(req.body?.picture);
   if (!picture) return res.status(400).json({ error: "ต้องระบุชื่อภาพ" });
   const row = await env.DB.prepare(
-    `INSERT INTO puzzle_results (picture, category, cols, rows, seconds, moves, hints, score, stars, at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`
+    `INSERT INTO puzzle_results (user_id, picture, category, cols, rows, seconds, moves, hints, score, stars, at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`
   )
     .bind(
+      req.auth.user.id,
       picture,
       clean(req.body?.category),
       Number(req.body?.cols) || 0,
@@ -770,11 +926,110 @@ app.post("/api/puzzle-results", async (req, res) => {
 
 app.delete("/api/puzzle-results/:id", async (req, res) => {
   await ensureTables();
-  const result = await env.DB.prepare("DELETE FROM puzzle_results WHERE id = ?")
-    .bind(Number(req.params.id))
-    .run();
+  const id = Number(req.params.id);
+  const current = await findAccessibleRow("puzzle_results", id, req.auth);
+  if (!current) return res.status(404).json({ error: "ไม่พบประวัติการเล่น" });
+  const result = await env.DB.prepare("DELETE FROM puzzle_results WHERE id = ?").bind(id).run();
   if (result.meta.changes === 0) return res.status(404).json({ error: "ไม่พบประวัติการเล่น" });
   res.status(204).end();
+});
+
+// ---------- mini cafe ----------
+
+app.get("/api/cafe-state", async (req, res) => {
+  await ensureTables();
+  const row = await env.DB.prepare("SELECT state FROM cafe_states WHERE user_id = ?")
+    .bind(req.auth.user.id)
+    .first();
+  if (!row) return res.json({ state: null });
+  try {
+    res.json({ state: JSON.parse(row.state) });
+  } catch {
+    res.json({ state: null });
+  }
+});
+
+app.put("/api/cafe-state", async (req, res) => {
+  await ensureTables();
+  const state = req.body?.state;
+  if (!state || typeof state !== "object" || Array.isArray(state)) {
+    return res.status(400).json({ error: "ข้อมูลร้านไม่ถูกต้อง" });
+  }
+  const text = JSON.stringify(state);
+  if (text.length > 60000) {
+    return res.status(400).json({ error: "ข้อมูลร้านใหญ่เกินไป" });
+  }
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO cafe_states (user_id, state, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`
+  )
+    .bind(req.auth.user.id, text, now)
+    .run();
+  res.json({ state });
+});
+
+app.get("/api/garden-state", async (req, res) => {
+  await ensureTables();
+  const row = await env.DB.prepare("SELECT state FROM garden_states WHERE user_id = ?")
+    .bind(req.auth.user.id)
+    .first();
+  if (!row) return res.json({ state: null });
+  try {
+    res.json({ state: JSON.parse(row.state) });
+  } catch {
+    res.json({ state: null });
+  }
+});
+
+app.put("/api/garden-state", async (req, res) => {
+  await ensureTables();
+  const state = req.body?.state;
+  if (!state || typeof state !== "object" || Array.isArray(state)) {
+    return res.status(400).json({ error: "ข้อมูลสวนไม่ถูกต้อง" });
+  }
+  const text = JSON.stringify(state);
+  if (text.length > 60000) {
+    return res.status(400).json({ error: "ข้อมูลสวนใหญ่เกินไป" });
+  }
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO garden_states (user_id, state, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`
+  )
+    .bind(req.auth.user.id, text, now)
+    .run();
+  res.json({ state });
+});
+
+app.get("/api/block-puzzle-highscore", async (req, res) => {
+  await ensureTables();
+  const row = await env.DB.prepare(
+    "SELECT high_score FROM block_puzzle_scores WHERE user_id = ?"
+  )
+    .bind(req.auth.user.id)
+    .first();
+  res.json({ high_score: Number(row?.high_score) || 0 });
+});
+
+app.put("/api/block-puzzle-highscore", async (req, res) => {
+  await ensureTables();
+  const score = Number(req.body?.high_score);
+  if (!Number.isFinite(score) || score < 0 || score > 1000000000) {
+    return res.status(400).json({ error: "คะแนนไม่ถูกต้อง" });
+  }
+  const value = Math.floor(score);
+  const now = new Date().toISOString();
+  const row = await env.DB.prepare(
+    `INSERT INTO block_puzzle_scores (user_id, high_score, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET
+       high_score = MAX(block_puzzle_scores.high_score, excluded.high_score),
+       updated_at = excluded.updated_at
+     RETURNING high_score`
+  )
+    .bind(req.auth.user.id, value, now)
+    .first();
+  res.json({ high_score: Number(row?.high_score) || value });
 });
 
 app.use((error, req, res, next) => {

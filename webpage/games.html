@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StudyMate · เกมต่างๆ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="page-games">
+  <div id="stars"></div>
+
+  <nav class="site-nav">
+    <a href="home.html">ตาราง &amp; การบ้าน</a>
+    <a href="study.html">ห้องอ่านหนังสือ</a>
+    <a href="notes.html">โน้ตกำลังใจ</a>
+    <a href="group.html">งานกลุ่ม</a>
+    <a class="active" href="games.html">เกมต่างๆ</a>
+    <a href="index.html" id="auth-nav">เข้าสู่ระบบ</a>
+  </nav>
+
+  <header class="card hero-header">
+    <div class="hero-title">
+      <div class="hero-title-row">
+        <h1>StudyMate</h1>
+      </div>
+    </div>
+  </header>
+
+  <main class="card content games-card">
+    <div class="calendar-heading">
+      <h2>เกมต่างๆ</h2>
+    </div>
+    <p class="games-hint">เลือกเกมที่อยากเล่นได้เลย</p>
+    <div class="games-grid">
+      <a class="game-card" href="puzzle.html">
+        <span class="game-icon" aria-hidden="true">🧩</span>
+        <span class="game-name">เกมต่อภาพความรู้</span>
+        <span class="game-desc">ต่อภาพจิ๊กซอว์ให้ครบ ภายใน 30 นาที พร้อมความรู้จากภาพ</span>
+      </a>
+      <a class="game-card game-card-cafe" href="cafe.html">
+        <span class="game-icon" aria-hidden="true">☕</span>
+        <span class="game-name">Mini Cafe</span>
+        <span class="game-desc">รับออเดอร์ ชงชา-กาแฟ ทำขนม ตกแต่งร้าน สะสมเมนู และจ้างพนักงาน</span>
+      </a>
+      <a class="game-card game-card-garden" href="garden.html">
+        <span class="game-icon" aria-hidden="true">🌷</span>
+        <span class="game-name">Dream My Garden</span>
+        <span class="game-desc">ปลูกดอกไม้ รดน้ำ เก็บผีเสื้อและดาว ตกแต่งสวนด้วยน้ำพุ และปลดล็อกสวนใหม่</span>
+      </a>
+      <a class="game-card game-card-block" href="blockpuzzle.html">
+        <span class="game-icon" aria-hidden="true">🧩</span>
+        <span class="game-name">Block Puzzle</span>
+        <span class="game-desc">เกมวางบล็อก 10×10 สีพาสเทล 3 โหมดความท้าทาย ลุ้นคอมโบคะแนนและคะแนนสูงสุด</span>
+      </a>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

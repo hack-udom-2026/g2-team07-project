@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StudyMate · Dream My Garden</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="page-garden">
+  <div id="stars"></div>
+
+  <nav class="site-nav">
+    <a href="home.html">ตาราง &amp; การบ้าน</a>
+    <a href="study.html">ห้องอ่านหนังสือ</a>
+    <a href="notes.html">โน้ตกำลังใจ</a>
+    <a href="group.html">งานกลุ่ม</a>
+    <a class="active" href="games.html">เกมต่างๆ</a>
+    <a href="index.html" id="auth-nav">เข้าสู่ระบบ</a>
+  </nav>
+
+  <header class="card hero-header">
+    <div class="hero-title">
+      <div class="hero-title-row">
+        <h1>StudyMate</h1>
+      </div>
+    </div>
+  </header>
+
+  <main id="garden-game" class="card content garden-card">
+    <div class="calendar-heading">
+      <h2>Dream My Garden</h2>
+    </div>
+    <p class="garden-subtitle">สวนแห่งความฝัน — ปลูกดอกไม้ รดน้ำ เก็บผีเสื้อและดาว ตกแต่งสวนด้วยน้ำพุและของน่ารัก ๆ</p>
+
+    <div class="garden-stats">
+      <div class="garden-stat">
+        <span>เลเวล</span>
+        <strong id="garden-level">1</strong>
+      </div>
+      <div class="garden-stat">
+        <span>ดาว</span>
+        <strong id="garden-stars">0</strong>
+      </div>
+      <div class="garden-stat">
+        <span>ผีเสื้อสะสม</span>
+        <strong id="garden-butterfly-count">0</strong>
+      </div>
+      <div class="garden-stat">
+        <span>สวนที่ปลดล็อก</span>
+        <strong id="garden-unlocked-count">1</strong>
+      </div>
+    </div>
+
+    <div class="garden-xp-wrap">
+      <div class="garden-xp-label">
+        <span id="garden-garden-name">สวนพาสเทล</span>
+        <span id="garden-xp-text">0 / 60 XP</span>
+      </div>
+      <div class="garden-xp-bar"><div id="garden-xp-fill" class="garden-xp-fill"></div></div>
+    </div>
+
+    <p id="garden-message" class="garden-message" role="status" aria-live="polite"></p>
+
+    <section class="garden-section">
+      <div id="garden-scene" class="garden-scene garden-theme-pastel">
+        <div class="garden-sun" aria-hidden="true">☀️</div>
+        <div id="garden-decor-layer" class="garden-decor-layer"></div>
+        <div id="garden-creatures" class="garden-creatures"></div>
+        <div id="garden-plots" class="garden-plots"></div>
+      </div>
+      <p class="garden-tip">แตะแปลงเพื่อปลูก/Rดน้ำ/เก็บเกี่ยว • แตะผีเสื้อหรือดาวที่ลอยมาเพื่อเก็บสะสม</p>
+    </section>
+
+    <section class="garden-section">
+      <h3>เลือกเมล็ดดอกไม้</h3>
+      <div id="garden-seeds" class="garden-seeds"></div>
+    </section>
+
+    <div class="garden-two-col">
+      <section class="garden-section">
+        <h3>สวนของฉัน</h3>
+        <div id="garden-list" class="garden-list"></div>
+      </section>
+      <section class="garden-section">
+        <h3>สะสมผีเสื้อ</h3>
+        <div id="garden-butterflies" class="garden-butterflies"></div>
+      </section>
+    </div>
+
+    <section class="garden-section">
+      <h3>ตกแต่งสวน</h3>
+      <div id="garden-decor-shop" class="garden-decor-shop"></div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

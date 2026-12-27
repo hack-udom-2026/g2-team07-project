@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StudyMate · Mini Cafe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="page-cafe">
+  <div id="stars"></div>
+
+  <nav class="site-nav">
+    <a href="home.html">ตาราง &amp; การบ้าน</a>
+    <a href="study.html">ห้องอ่านหนังสือ</a>
+    <a href="notes.html">โน้ตกำลังใจ</a>
+    <a href="group.html">งานกลุ่ม</a>
+    <a class="active" href="games.html">เกมต่างๆ</a>
+    <a href="index.html" id="auth-nav">เข้าสู่ระบบ</a>
+  </nav>
+
+  <header class="card hero-header">
+    <div class="hero-title">
+      <div class="hero-title-row">
+        <h1>StudyMate</h1>
+      </div>
+    </div>
+  </header>
+
+  <main id="cafe-game" class="card content cafe-card">
+    <div class="calendar-heading">
+      <h2>Mini Cafe</h2>
+    </div>
+    <p class="cafe-subtitle">คาเฟ่น่ารัก ๆ ของเรา — รับออเดอร์ ชงเครื่องดื่ม ทำขนม ตกแต่งร้าน และจ้างพนักงาน</p>
+
+    <div class="cafe-stats">
+      <div class="cafe-stat">
+        <span>เงินในร้าน</span>
+        <strong id="cafe-coins">0</strong>
+      </div>
+      <div class="cafe-stat">
+        <span>ออเดอร์ที่เสิร์ฟ</span>
+        <strong id="cafe-served">0</strong>
+      </div>
+      <div class="cafe-stat">
+        <span>พนักงาน</span>
+        <strong id="cafe-staff-count">0</strong>
+      </div>
+    </div>
+
+    <section class="cafe-section cafe-order-section">
+      <div class="cafe-section-head">
+        <h3>ออเดอร์ลูกค้า</h3>
+        <button type="button" id="cafe-new-order" class="cafe-mini-btn">ออเดอร์ใหม่</button>
+      </div>
+      <div id="cafe-order" class="cafe-order"></div>
+      <div class="cafe-tray">
+        <div id="cafe-tray" class="cafe-tray-items"></div>
+        <button type="button" id="cafe-serve" class="cafe-serve-btn" disabled>เสิร์ฟออเดอร์</button>
+      </div>
+      <p id="cafe-message" class="cafe-message" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="cafe-section">
+      <h3>ชงเครื่องดื่มและขนม</h3>
+      <div id="cafe-stations" class="cafe-stations"></div>
+    </section>
+
+    <section class="cafe-section">
+      <h3>ร้านของเรา</h3>
+      <div id="cafe-shop" class="cafe-shop"></div>
+    </section>
+
+    <div class="cafe-two-col">
+      <section class="cafe-section">
+        <h3>สะสมเมนู</h3>
+        <div id="cafe-menu" class="cafe-menu"></div>
+      </section>
+      <section class="cafe-section">
+        <h3>ตกแต่งร้าน</h3>
+        <div id="cafe-decor-shop" class="cafe-decor-shop"></div>
+      </section>
+    </div>
+
+    <section class="cafe-section">
+      <h3>จ้างพนักงาน</h3>
+      <div id="cafe-staff-shop" class="cafe-staff-shop"></div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

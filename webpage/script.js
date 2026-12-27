@@ -13,6 +13,84 @@ for (let i = 0; i < 70; i++) {
   starBox.appendChild(star);
 }
 
+function setupPasswordToggles() {
+  document.querySelectorAll('input[type="password"]').forEach((input) => {
+    if (input.dataset.passwordToggleReady) return;
+    input.dataset.passwordToggleReady = "true";
+    const wrap = document.createElement("div");
+    wrap.className = "password-field";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "password-toggle";
+    button.textContent = "แสดง";
+    button.setAttribute("aria-label", "แสดงหรือซ่อนรหัสผ่าน");
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", () => {
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      button.textContent = show ? "ซ่อน" : "แสดง";
+      button.setAttribute("aria-pressed", show ? "true" : "false");
+      input.focus();
+    });
+    wrap.appendChild(button);
+  });
+}
+
+setupPasswordToggles();
+
+function setupHeroDecor() {
+  const flowerShapes = ["✿", "❀", "✾", "❁"];
+  const flowerColors = ["#ff9ec4", "#ffd166", "#ffffff", "#c8b6ff", "#ffb3d1"];
+  const chipColors = ["#ff3d9a", "#22d3ee", "#fbbf24", "#34d399", "#a78bfa"];
+  document.querySelectorAll(".hero-header").forEach((header) => {
+    const art = header.querySelector(".hero-art");
+    const rainbow = header.querySelector(".hero-title-rainbow");
+    if (art && rainbow && rainbow.parentElement !== art) {
+      rainbow.classList.add("hero-cloud-rainbow");
+      art.insertBefore(rainbow, art.firstChild);
+    }
+    if (!header.querySelector(".hero-petals")) {
+      const petals = document.createElement("div");
+      petals.className = "hero-petals";
+      petals.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < 12; i++) {
+        const petal = document.createElement("span");
+        petal.className = "hero-petal";
+        petal.textContent = flowerShapes[i % flowerShapes.length];
+        petal.style.setProperty("--x", 6 + ((i * 97) % 88) + "%");
+        petal.style.setProperty("--drift", ((i % 5) - 2) * 12 + "px");
+        petal.style.setProperty("--size", 11 + (i % 4) * 3 + "px");
+        petal.style.setProperty("--duration", 5.5 + (i % 5) * 0.9 + "s");
+        petal.style.setProperty("--delay", -(i * 0.75) + "s");
+        petal.style.setProperty("--petal-color", flowerColors[i % flowerColors.length]);
+        petals.appendChild(petal);
+      }
+      header.appendChild(petals);
+    }
+    if (!header.querySelector(".hero-tech")) {
+      const tech = document.createElement("div");
+      tech.className = "hero-tech";
+      tech.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < 9; i++) {
+        const chip = document.createElement("span");
+        chip.className = "hero-chip";
+        chip.style.setProperty("--x", 3 + ((i * 37) % 91) + "%");
+        chip.style.setProperty("--y", 5 + ((i * 29) % 82) + "%");
+        chip.style.setProperty("--size", 9 + (i % 3) * 4 + "px");
+        chip.style.setProperty("--chip-color", chipColors[i % chipColors.length]);
+        chip.style.setProperty("--duration", 2.4 + (i % 4) * 0.5 + "s");
+        chip.style.setProperty("--delay", i * 0.22 + "s");
+        tech.appendChild(chip);
+      }
+      header.appendChild(tech);
+    }
+  });
+}
+
+setupHeroDecor();
+
 // ---------- ฉากหลังปราสาทเจ้าหญิง สายรุ้ง และก้อนเมฆ ----------
 
 (function buildDreamCastle() {
@@ -226,7 +304,7 @@ function makeChip(kind, dateStr) {
 }
 
 async function api(url, options = {}) {
-  const init = { ...options };
+  const init = { cache: "no-store", ...options };
   if (init.body !== undefined && typeof init.body !== "string") {
     init.headers = { "Content-Type": "application/json", ...(init.headers || {}) };
     init.body = JSON.stringify(init.body);
@@ -246,6 +324,685 @@ async function api(url, options = {}) {
   return response.json();
 }
 
+function hashText(text) {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function makeRandom(seed) {
+  let value = seed >>> 0;
+  return () => {
+    value += 0x6d2b79f5;
+    let t = value;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function pickFrom(list, rand) {
+  return list[Math.floor(rand() * list.length)];
+}
+
+function fourPointStar(cx, cy, r) {
+  const k = Math.round(r * 0.24 * 10) / 10;
+  return `<path d="M${cx} ${cy - r} Q${cx + k} ${cy - k} ${cx + r} ${cy} Q${cx + k} ${cy + k} ${cx} ${cy + r} Q${cx - k} ${cy + k} ${cx - r} ${cy} Q${cx - k} ${cy - k} ${cx} ${cy - r} Z"/>`;
+}
+
+const MALE_THEME_PALETTES = [
+  { bg: ["#050816", "#0d1b3e", "#040814"], glow: ["#22d3ee", "#8b5cf6", "#ff3d9a"], dark: "#060b1c" },
+  { bg: ["#0a0a0f", "#2a1118", "#08070b"], glow: ["#ff5a1f", "#ffc247", "#ff2e63"], dark: "#100a0d" },
+  { bg: ["#06131c", "#0f2d3c", "#041018"], glow: ["#3df2c8", "#38bdf8", "#a7f3d0"], dark: "#06131c" },
+  { bg: ["#0c0a1d", "#241748", "#090615"], glow: ["#a78bfa", "#f472b6", "#60a5fa"], dark: "#0a0718" },
+  { bg: ["#0b1220", "#22304a", "#070c14"], glow: ["#60a5fa", "#22d3ee", "#fbbf24"], dark: "#0a111e" },
+  { bg: ["#12061a", "#2c1142", "#080310"], glow: ["#ff4ecd", "#22d3ee", "#a855f7"], dark: "#110718" },
+  { bg: ["#0f1a12", "#173b2e", "#06110b"], glow: ["#34d399", "#a3e635", "#facc15"], dark: "#0a140d" },
+  { bg: ["#14100c", "#42281a", "#0d0906"], glow: ["#f59e0b", "#fb7185", "#fde68a"], dark: "#130d09" },
+];
+
+function buildMaleTheme(rand) {
+  const palette = pickFrom(MALE_THEME_PALETTES, rand);
+  const style = Math.floor(rand() * 4);
+  const [a1, a2, a3] = palette.glow;
+  const parts = [];
+  parts.push(`<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">`);
+  parts.push(`<defs>
+    <linearGradient id="ut-m-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${palette.bg[0]}"/>
+      <stop offset="0.55" stop-color="${palette.bg[1]}"/>
+      <stop offset="1" stop-color="${palette.bg[2]}"/>
+    </linearGradient>
+    <radialGradient id="ut-m-vig" cx="50%" cy="46%" r="78%">
+      <stop offset="0.42" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.58"/>
+    </radialGradient>
+    <filter id="ut-m-blur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="72"/>
+    </filter>
+  </defs>`);
+  parts.push(`<rect width="1440" height="900" fill="url(#ut-m-bg)"/>`);
+  let glows = `<g filter="url(#ut-m-blur)">`;
+  for (let i = 0; i < 6; i++) {
+    glows += `<circle cx="${Math.round(rand() * 1440)}" cy="${Math.round(rand() * 900)}" r="${Math.round(170 + rand() * 240)}" fill="${pickFrom(palette.glow, rand)}" opacity="${(0.1 + rand() * 0.1).toFixed(2)}"/>`;
+  }
+  glows += `</g>`;
+  parts.push(glows);
+
+  let stars = "";
+  for (let i = 0; i < 80; i++) {
+    const x = Math.round(rand() * 1440);
+    const y = Math.round(rand() * 900);
+    const r = 0.7 + rand() * 2.1;
+    const color = rand() < 0.25 ? pickFrom(palette.glow, rand) : "#ffffff";
+    stars += `<circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" fill="${color}" opacity="${(0.25 + rand() * 0.65).toFixed(2)}"/>`;
+  }
+  for (let i = 0; i < 10; i++) {
+    const x = Math.round(80 + rand() * 1280);
+    const y = Math.round(40 + rand() * 520);
+    const r = 7 + rand() * 12;
+    stars += `<g fill="${pickFrom(palette.glow, rand)}" opacity="${(0.5 + rand() * 0.4).toFixed(2)}">${fourPointStar(x, y, Math.round(r * 10) / 10)}</g>`;
+  }
+  parts.push(stars);
+
+  if (style === 0) {
+    const horizon = Math.round(580 + rand() * 100);
+    let grid = `<g stroke="${a1}" stroke-opacity="0.18" stroke-width="1.4">`;
+    for (let i = 0; i <= 22; i++) {
+      grid += `<line x1="720" y1="${horizon}" x2="${-360 + i * 80}" y2="900"/>`;
+    }
+    for (let i = 1; i <= 10; i++) {
+      const y = Math.round(horizon + Math.pow(i / 10, 1.9) * (900 - horizon));
+      grid += `<line x1="0" y1="${y}" x2="1440" y2="${y}"/>`;
+    }
+    grid += `</g>`;
+    parts.push(grid);
+    parts.push(`<rect x="0" y="${horizon - 1}" width="1440" height="2" fill="${a1}" opacity="0.55"/>`);
+    let buildings = `<g>`;
+    let x = -30;
+    while (x < 1470) {
+      const w = 42 + rand() * 86;
+      const h = 90 + rand() * 290;
+      const top = horizon - h;
+      const fill = rand() < 0.5 ? palette.dark : palette.bg[2];
+      buildings += `<rect x="${Math.round(x)}" y="${Math.round(top)}" width="${Math.round(w)}" height="${Math.round(h)}" fill="${fill}" opacity="0.94"/>`;
+      if (rand() < 0.6) {
+        buildings += `<rect x="${Math.round(x)}" y="${Math.round(top)}" width="${Math.round(w)}" height="2" fill="${a2}" opacity="0.75"/>`;
+      }
+      const cols = Math.max(1, Math.floor(w / 20));
+      const rows = Math.floor(h / 26);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (rand() < 0.42) {
+            const wx = Math.round(x + 8 + c * ((w - 12) / cols));
+            const wy = Math.round(top + 12 + r * 24);
+            const ww = Math.max(3, Math.round((w - 12) / cols - 7));
+            buildings += `<rect x="${wx}" y="${wy}" width="${ww}" height="9" rx="1.5" fill="${rand() < 0.7 ? a1 : a3}" opacity="${(0.35 + rand() * 0.5).toFixed(2)}"/>`;
+          }
+        }
+      }
+      x += w + 4 + rand() * 20;
+    }
+    buildings += `</g>`;
+    parts.push(buildings);
+  } else if (style === 1) {
+    const px = Math.round(rand() < 0.5 ? 180 + rand() * 220 : 1040 + rand() * 220);
+    const py = Math.round(140 + rand() * 220);
+    const pr = Math.round(95 + rand() * 95);
+    parts.push(`<g>
+      <circle cx="${px}" cy="${py}" r="${Math.round(pr * 1.55)}" fill="${a2}" opacity="0.12"/>
+      <circle cx="${px}" cy="${py}" r="${pr}" fill="${palette.bg[1]}" stroke="${a2}" stroke-width="2" stroke-opacity="0.55"/>
+      <ellipse cx="${px}" cy="${py}" rx="${Math.round(pr * 1.75)}" ry="${Math.round(pr * 0.44)}" fill="none" stroke="${a1}" stroke-width="6" opacity="0.5" transform="rotate(-18 ${px} ${py})"/>
+      <ellipse cx="${Math.round(px - pr * 0.3)}" cy="${Math.round(py - pr * 0.25)}" rx="${Math.round(pr * 0.3)}" ry="${Math.round(pr * 0.18)}" fill="${a3}" opacity="0.28"/>
+    </g>`);
+    for (let i = 0; i < 3; i++) {
+      const mx = Math.round(rand() * 1440);
+      const my = Math.round(rand() * 900);
+      const mr = Math.round(12 + rand() * 26);
+      parts.push(`<circle cx="${mx}" cy="${my}" r="${mr}" fill="${pickFrom(palette.glow, rand)}" opacity="0.3"/>`);
+    }
+    let cx = 80 + rand() * 360;
+    let cy = 60 + rand() * 280;
+    let d = `M${Math.round(cx)} ${Math.round(cy)}`;
+    for (let i = 0; i < 6; i++) {
+      cx += 60 + rand() * 90;
+      cy += (rand() - 0.5) * 150;
+      if (cx > 1380 || cy < 20 || cy > 880) break;
+      d += ` L${Math.round(cx)} ${Math.round(cy)}`;
+    }
+    parts.push(`<path d="${d}" fill="none" stroke="${a1}" stroke-width="1.8" opacity="0.55"/>`);
+  } else if (style === 2) {
+    for (let i = 0; i < 3; i++) {
+      const y = 80 + i * 90 + Math.round(rand() * 40);
+      parts.push(`<path d="M-120 ${y} C 240 ${Math.round(y - 120 + rand() * 120)}, 520 ${y + 100}, 820 ${y - 60}, S 1240 ${y + 90}, 1560 ${y - 30}" fill="none" stroke="${pickFrom(palette.glow, rand)}" stroke-width="${Math.round(28 + rand() * 26)}" stroke-linecap="round" opacity="${(0.12 + rand() * 0.14).toFixed(2)}"/>`);
+    }
+    const mx = Math.round(1020 + rand() * 260);
+    const my = Math.round(130 + rand() * 130);
+    const mr = Math.round(46 + rand() * 30);
+    parts.push(`<circle cx="${mx}" cy="${my}" r="${Math.round(mr * 1.7)}" fill="${a1}" opacity="0.12"/><circle cx="${mx}" cy="${my}" r="${mr}" fill="#f8fafc" opacity="0.82"/>`);
+    const layers = [
+      { base: 590, peak: 150, fill: palette.bg[1], opacity: 0.9 },
+      { base: 690, peak: 190, fill: palette.bg[2], opacity: 0.96 },
+      { base: 790, peak: 150, fill: palette.dark, opacity: 1 },
+    ];
+    layers.forEach((layer, idx) => {
+      const points = [];
+      for (let x = -160; x <= 1600; x += 150 + idx * 30) {
+        points.push(`${x},${Math.round(layer.base - rand() * layer.peak)}`);
+      }
+      parts.push(`<polygon points="-160,900 ${points.join(" ")} 1600,900" fill="${layer.fill}" opacity="${layer.opacity}"/>`);
+      parts.push(`<polyline points="${points.join(" ")}" fill="none" stroke="${pickFrom(palette.glow, rand)}" stroke-width="2" opacity="0.35"/>`);
+    });
+  } else {
+    for (let i = 0; i < 9; i++) {
+      const x = Math.round(-200 + rand() * 1600);
+      const w = Math.round(30 + rand() * 120);
+      parts.push(`<polygon points="${x},900 ${x + w},900 ${x + w + 360},0 ${x + 360},0" fill="${pickFrom(palette.glow, rand)}" opacity="${(0.05 + rand() * 0.11).toFixed(2)}"/>`);
+    }
+    for (let i = 0; i < 7; i++) {
+      const hx = 90 + rand() * 1260;
+      const hy = 80 + rand() * 740;
+      const hr = 36 + rand() * 80;
+      const pts = [];
+      for (let k = 0; k < 6; k++) {
+        const ang = (Math.PI / 3) * k + Math.PI / 6;
+        pts.push(`${Math.round(hx + Math.cos(ang) * hr)},${Math.round(hy + Math.sin(ang) * hr)}`);
+      }
+      parts.push(`<polygon points="${pts.join(" ")}" fill="none" stroke="${pickFrom(palette.glow, rand)}" stroke-width="2" opacity="${(0.22 + rand() * 0.38).toFixed(2)}"/>`);
+    }
+    let circuit = `<g fill="none" stroke="${a1}" stroke-width="2" opacity="0.34">`;
+    for (let i = 0; i < 6; i++) {
+      let x = Math.round(rand() < 0.5 ? rand() * 180 : 1260 + rand() * 180);
+      let y = Math.round(rand() * 900);
+      const dir = x < 720 ? 1 : -1;
+      let d = `M${x} ${y}`;
+      for (let s = 0; s < 4; s++) {
+        x += dir * (60 + rand() * 120);
+        d += ` L${Math.round(x)} ${y}`;
+        y += (rand() - 0.5) * 160;
+        d += ` L${Math.round(x)} ${Math.round(y)}`;
+      }
+      circuit += `<path d="${d}"/><circle cx="${Math.round(x)}" cy="${Math.round(y)}" r="4" fill="${a2}" stroke="none"/>`;
+    }
+    circuit += `</g>`;
+    parts.push(circuit);
+  }
+
+  for (let i = 0; i < 5; i++) {
+    const x = Math.round(rand() * 1440);
+    const y = Math.round(rand() * 900);
+    const len = Math.round(80 + rand() * 160);
+    parts.push(`<line x1="${x}" y1="${y}" x2="${x + len}" y2="${y - Math.round(len * 0.45)}" stroke="${pickFrom(palette.glow, rand)}" stroke-width="2" stroke-linecap="round" opacity="0.22"/>`);
+  }
+  parts.push(`<rect width="1440" height="900" fill="url(#ut-m-vig)"/>`);
+  parts.push(`</svg>`);
+  return { svg: parts.join(""), palette };
+}
+
+const FEMALE_THEME_PALETTES = [
+  { bg: ["#ffe3f2", "#fff5fc", "#e7f2ff"], decor: ["#ff8fb5", "#ffd166", "#9bdcff", "#c3b0ff"], eyes: ["#5b3a63", "#3d5a80", "#7a4a5e"] },
+  { bg: ["#e7fbf2", "#f5fffb", "#fff1e3"], decor: ["#6fd4a8", "#ffb3c7", "#ffd98a", "#a8d8ff"], eyes: ["#3d6b57", "#5b3a63", "#4a6080"] },
+  { bg: ["#e9f0ff", "#f7f9ff", "#ffeaf6"], decor: ["#8fb5ff", "#ffa8d2", "#ffe08a", "#c8b6ff"], eyes: ["#3d4f80", "#5b3a63", "#4a6b57"] },
+  { bg: ["#fff3d9", "#fffaf0", "#ffe8f2"], decor: ["#ffb85c", "#ff8fb5", "#ffd166", "#a8dcff"], eyes: ["#6b4a2a", "#5b3a63", "#7a4a5e"] },
+  { bg: ["#f1e4ff", "#fbf5ff", "#ffe9f6"], decor: ["#b99cff", "#ff9ec4", "#9bd9ff", "#ffd98a"], eyes: ["#5b3a8a", "#5b3a63", "#3d5a80"] },
+  { bg: ["#e4f8ff", "#f4fdff", "#fff0f7"], decor: ["#63cfe8", "#ffa8cf", "#ffe08a", "#b8b0ff"], eyes: ["#2f6b7a", "#5b3a63", "#4a6080"] },
+  { bg: ["#ffe9e3", "#fff6f1", "#ffe9f8"], decor: ["#ff8f7a", "#ffb8d0", "#ffd98a", "#c8b6ff"], eyes: ["#7a4a3a", "#5b3a63", "#3d5a80"] },
+  { bg: ["#eefbe4", "#f9fff4", "#fff0ea"], decor: ["#8fd97a", "#ffb3c7", "#ffe08a", "#9bd9ff"], eyes: ["#4a6b3a", "#5b3a63", "#7a4a5e"] },
+];
+
+const FEMALE_CAT_FURS = [
+  ["#fff4e6", "#f7bcd4"],
+  ["#ffe0c2", "#e8a66b"],
+  ["#eee2ff", "#b99cff"],
+  ["#d6f0ff", "#8fc9f5"],
+  ["#fffdfb", "#f2c4dd"],
+  ["#ffe6b8", "#f0b35e"],
+  ["#dff7e8", "#8ed9b2"],
+  ["#f7d6e8", "#d68ab6"],
+];
+
+function heartShape(x, y, scale, rot, color, opacity) {
+  return `<path d="M0 8 C-6 0 -18 2 -16 12 C-14 22 0 30 0 30 C0 30 14 22 16 12 C18 2 6 0 0 8 Z" transform="translate(${x} ${y}) rotate(${rot}) scale(${scale})" fill="${color}" opacity="${opacity}"/>`;
+}
+
+function pawPrint(x, y, rot, scale, color, opacity) {
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${scale})" fill="${color}" opacity="${opacity}"><ellipse cx="0" cy="4" rx="8" ry="6"/><circle cx="-8" cy="-5" r="3"/><circle cx="-3" cy="-9" r="3"/><circle cx="3" cy="-9" r="3"/><circle cx="8" cy="-5" r="3"/></g>`;
+}
+
+function cuteCatMarkup(opts) {
+  const { fur, patch, pattern, eye, eyeStyle, accessory, body, id, decor } = opts;
+  const line = "#6b4566";
+  let p = "";
+  if (body) {
+    p += `<path d="M48 108 Q86 94 78 58" fill="none" stroke="${fur}" stroke-width="16" stroke-linecap="round"/>`;
+    p += `<ellipse cx="0" cy="94" rx="52" ry="46" fill="${fur}"/>`;
+    if (pattern === "stripes") {
+      p += `<path d="M-30 98 Q-20 84 -8 96 M8 96 Q20 84 30 98" fill="none" stroke="${patch}" stroke-width="7" stroke-linecap="round" opacity="0.9"/>`;
+    } else if (pattern === "patch") {
+      p += `<ellipse cx="26" cy="104" rx="24" ry="20" fill="${patch}" opacity="0.9"/>`;
+    }
+    p += `<ellipse cx="0" cy="106" rx="26" ry="30" fill="#fffaf8" opacity="0.92"/>`;
+    p += `<ellipse cx="-30" cy="132" rx="17" ry="10" fill="${fur}" stroke="#ffffff" stroke-opacity="0.6" stroke-width="1.5"/>`;
+    p += `<ellipse cx="30" cy="132" rx="17" ry="10" fill="${fur}" stroke="#ffffff" stroke-opacity="0.6" stroke-width="1.5"/>`;
+  }
+  p += `<path d="M-44 -26 L-38 -78 L-8 -44 Z" fill="${fur}"/>`;
+  p += `<path d="M44 -26 L38 -78 L8 -44 Z" fill="${fur}"/>`;
+  p += `<path d="M-37 -34 L-35 -64 L-17 -44 Z" fill="#ffb7cf"/>`;
+  p += `<path d="M37 -34 L35 -64 L17 -44 Z" fill="#ffb7cf"/>`;
+  p += `<ellipse cx="0" cy="0" rx="50" ry="44" fill="${fur}"/>`;
+  const side = patchedSide(accessory, fur);
+  if (pattern === "patch") {
+    p += `<g clip-path="url(#${id})"><ellipse cx="${side * 27}" cy="-15" rx="33" ry="29" fill="${patch}" opacity="0.92"/></g>`;
+  } else if (pattern === "stripes") {
+    const stripes = `<path d="M-12 -37 L-8 -20 M0 -40 L0 -21 M12 -37 L8 -20 M-45 -8 L-32 -4 M-46 6 L-33 6 M45 -8 L32 -4 M46 6 L33 6" fill="none" stroke="${patch}" stroke-width="5" stroke-linecap="round" opacity="0.9"/>`;
+    p += `<g clip-path="url(#${id})">${stripes}</g>`;
+  }
+  if (eyeStyle === 1) {
+    p += `<path d="M-26 -1 Q-18 -11 -10 -1 M10 -1 Q18 -11 26 -1" fill="none" stroke="${eye}" stroke-width="3.6" stroke-linecap="round"/>`;
+  } else if (eyeStyle === 2) {
+    p += `<ellipse cx="-18" cy="-2" rx="6.5" ry="8" fill="${eye}"/><circle cx="-20" cy="-5" r="2" fill="#ffffff"/>`;
+    p += `<path d="M10 -1 Q18 -11 26 -1" fill="none" stroke="${eye}" stroke-width="3.6" stroke-linecap="round"/>`;
+  } else {
+    p += `<ellipse cx="-18" cy="-2" rx="6.5" ry="8" fill="${eye}"/><circle cx="-20" cy="-5" r="2" fill="#ffffff"/>`;
+    p += `<ellipse cx="18" cy="-2" rx="6.5" ry="8" fill="${eye}"/><circle cx="16" cy="-5" r="2" fill="#ffffff"/>`;
+  }
+  p += `<polygon points="0,11 -5,5 5,5" fill="#ff7fa8"/>`;
+  p += `<path d="M0 11 Q-6 18 -11 13 M0 11 Q6 18 11 13" fill="none" stroke="${line}" stroke-width="1.8" stroke-linecap="round"/>`;
+  p += `<g stroke="${line}" stroke-width="1.5" stroke-linecap="round" opacity="0.55"><path d="M-34 3 L-52 0 M-34 9 L-52 12 M34 3 L52 0 M34 9 L52 12"/></g>`;
+  p += `<ellipse cx="-31" cy="10" rx="8" ry="4.5" fill="#ff9ec4" opacity="0.55"/><ellipse cx="31" cy="10" rx="8" ry="4.5" fill="#ff9ec4" opacity="0.55"/>`;
+  if (!body) {
+    p += `<ellipse cx="-22" cy="42" rx="14" ry="9" fill="${fur}"/><ellipse cx="22" cy="42" rx="14" ry="9" fill="${fur}"/>`;
+    p += `<g stroke="${line}" stroke-width="1.2" opacity="0.35"><path d="M-27 42 L-27 47 M-22 42 L-22 48 M-17 42 L-17 47 M17 42 L17 47 M22 42 L22 48 M27 42 L27 47"/></g>`;
+  }
+  if (accessory === "bow") {
+    p += `<g transform="translate(34 -56) rotate(18)"><ellipse cx="-10" cy="0" rx="12" ry="8" fill="${decor[0]}"/><ellipse cx="10" cy="0" rx="12" ry="8" fill="${decor[0]}"/><circle cx="0" cy="0" r="5" fill="${decor[1]}"/></g>`;
+  } else if (accessory === "flower") {
+    p += `<g transform="translate(-38 -52)"><circle cx="0" cy="-8" r="7" fill="${decor[1]}"/><circle cx="8" cy="0" r="7" fill="${decor[1]}"/><circle cx="0" cy="8" r="7" fill="${decor[1]}"/><circle cx="-8" cy="0" r="7" fill="${decor[1]}"/><circle cx="0" cy="0" r="6" fill="${decor[2]}"/></g>`;
+  } else if (accessory === "star") {
+    p += `<g transform="translate(38 -54)" fill="${decor[1]}">${fourPointStar(0, 0, 13)}</g>`;
+  }
+  return p;
+}
+
+function patchedSide(accessory, fur) {
+  let value = 0;
+  for (let i = 0; i < accessory.length + fur.length; i++) {
+    value += (accessory.charCodeAt(i % accessory.length) + fur.charCodeAt(i % fur.length)) || 1;
+  }
+  return value % 2 === 0 ? 1 : -1;
+}
+
+function buildFemaleTheme(rand) {
+  const palette = pickFrom(FEMALE_THEME_PALETTES, rand);
+  const parts = [];
+  let defs = `<defs>
+    <linearGradient id="ut-f-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${palette.bg[0]}"/>
+      <stop offset="0.5" stop-color="${palette.bg[1]}"/>
+      <stop offset="1" stop-color="${palette.bg[2]}"/>
+    </linearGradient>
+    <radialGradient id="ut-f-glow" cx="50%" cy="42%" r="72%">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>`;
+  parts.push(`<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">`);
+  parts.push(`<rect width="1440" height="900" fill="url(#ut-f-bg)"/>`);
+  parts.push(`<rect width="1440" height="900" fill="url(#ut-f-glow)"/>`);
+
+  for (let i = 0; i < 5; i++) {
+    const corner = rand() < 0.5;
+    parts.push(`<circle cx="${corner ? Math.round(rand() * 340) : Math.round(1100 + rand() * 300)}" cy="${Math.round(rand() * 900)}" r="${Math.round(220 + rand() * 180)}" fill="${pickFrom(palette.decor, rand)}" opacity="0.12"/>`);
+  }
+
+  let clouds = `<g fill="#ffffff" opacity="0.55">`;
+  for (let i = 0; i < 5; i++) {
+    const cx = Math.round(rand() * 1440);
+    const cy = Math.round(rand() < 0.5 ? 60 + rand() * 170 : 760 + rand() * 130);
+    const s = 0.7 + rand() * 0.7;
+    clouds += `<g transform="translate(${cx} ${cy}) scale(${s.toFixed(2)})"><ellipse cx="0" cy="0" rx="70" ry="24"/><ellipse cx="-44" cy="8" rx="42" ry="18"/><ellipse cx="46" cy="9" rx="48" ry="19"/></g>`;
+  }
+  clouds += `</g>`;
+  parts.push(clouds);
+
+  if (rand() < 0.6) {
+    let bunting = `<g opacity="0.55">`;
+    for (let i = 0; i < 9; i++) {
+      const x = Math.round(140 + i * 140 + (rand() * 20 - 10));
+      const y = Math.round(24 + Math.sin(i * 0.9) * 18);
+      bunting += `<polygon points="${x},${y} ${x + 34},${y} ${x + 17},${y + 34}" fill="${palette.decor[i % palette.decor.length]}"/>`;
+    }
+    bunting += `</g>`;
+    parts.push(bunting);
+  }
+
+  for (let i = 0; i < 18; i++) {
+    parts.push(pawPrint(Math.round(rand() * 1440), Math.round(rand() * 900), Math.round(rand() * 360), (0.55 + rand() * 0.7).toFixed(2), pickFrom(palette.decor, rand), (0.16 + rand() * 0.14).toFixed(2)));
+  }
+  for (let i = 0; i < 16; i++) {
+    const x = Math.round(rand() * 1440);
+    const y = Math.round(rand() * 900);
+    const color = pickFrom(palette.decor, rand);
+    if (rand() < 0.5) {
+      parts.push(heartShape(x, y, (0.45 + rand() * 0.55).toFixed(2), Math.round(rand() * 50 - 25), color, (0.35 + rand() * 0.35).toFixed(2)));
+    } else {
+      parts.push(`<g fill="${color}" opacity="${(0.4 + rand() * 0.4).toFixed(2)}">${fourPointStar(x, y, Math.round((6 + rand() * 10) * 10) / 10)}</g>`);
+    }
+  }
+
+  const spots = [
+    { x: 150, y: 748, s: 2.15, r: -4, body: true },
+    { x: 1290, y: 766, s: 2.0, r: 5, body: true },
+    { x: 128, y: 132, s: 1.35, r: -8, body: false },
+    { x: 1312, y: 140, s: 1.45, r: 7, body: false },
+    { x: 82, y: 462, s: 1.2, r: 5, body: false },
+    { x: 1360, y: 476, s: 1.15, r: -6, body: false },
+    { x: 500, y: 852, s: 1.1, r: 3, body: false },
+    { x: 960, y: 858, s: 1.05, r: -3, body: false },
+  ];
+  for (let i = spots.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [spots[i], spots[j]] = [spots[j], spots[i]];
+  }
+  const furs = FEMALE_CAT_FURS.slice();
+  for (let i = furs.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [furs[i], furs[j]] = [furs[j], furs[i]];
+  }
+  const count = 6 + (rand() < 0.5 ? 1 : 0);
+  let cats = "";
+  let clipDefs = "";
+  for (let i = 0; i < count; i++) {
+    const spot = spots[i];
+    const [fur, patch] = furs[i % furs.length];
+    const pattern = pickFrom(["plain", "patch", "stripes", "patch"], rand);
+    const accessory = pickFrom(["none", "bow", "flower", "star", "bow"], rand);
+    const eyeStyle = Math.floor(rand() * 3);
+    const eye = pickFrom(palette.eyes, rand);
+    const id = `ut-cat-${i}`;
+    clipDefs += `<clipPath id="${id}"><ellipse cx="0" cy="0" rx="50" ry="44"/></clipPath>`;
+    const x = spot.x + (rand() * 48 - 24);
+    const y = spot.y + (rand() * 28 - 14);
+    const scale = spot.s * (0.94 + rand() * 0.12);
+    const rot = spot.r + (rand() * 12 - 6);
+    const flip = rand() < 0.5 ? -1 : 1;
+    cats += `<g transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) rotate(${rot.toFixed(1)}) scale(${(scale * flip).toFixed(2)} ${scale.toFixed(2)})">${cuteCatMarkup({
+      fur,
+      patch,
+      pattern,
+      eye,
+      eyeStyle,
+      accessory,
+      body: spot.body,
+      id,
+      decor: palette.decor,
+    })}</g>`;
+  }
+  parts.push(defs + clipDefs + `</defs>`);
+  parts.push(cats);
+  parts.push(`</svg>`);
+  return { svg: parts.join(""), palette };
+}
+
+const THEME_STYLE_VARS = [
+  "--frame-bg",
+  "--frame-bg-soft",
+  "--frame-border",
+  "--frame-input",
+  "--frame-shadow",
+  "--page-accent",
+  "--active-bg",
+  "--site-nav-bg",
+  "--nav-link-bg",
+  "--nav-link-color",
+  "--panel-tint",
+  "--chip-bg",
+  "--break-bg",
+  "--note-1",
+  "--note-2",
+  "--note-3",
+  "--note-4",
+  "--note-board-bg",
+  "--note-board-border",
+  "--note-ink",
+  "--note-ink-soft",
+  "--note-input-bg",
+  "--note-input-ink",
+  "--hero-bg",
+  "--hero-border",
+  "--hero-title",
+];
+
+function hexToRgb(hex) {
+  const value = hex.replace("#", "");
+  const full = value.length === 3 ? value.split("").map((c) => c + c).join("") : value;
+  return {
+    r: parseInt(full.slice(0, 2), 16),
+    g: parseInt(full.slice(2, 4), 16),
+    b: parseInt(full.slice(4, 6), 16),
+  };
+}
+
+function mixColor(a, b, amountA) {
+  const ca = hexToRgb(a);
+  const cb = hexToRgb(b);
+  const mix = (x, y) => Math.round(x * amountA + y * (1 - amountA));
+  const toHex = (n) => n.toString(16).padStart(2, "0");
+  return "#" + toHex(mix(ca.r, cb.r)) + toHex(mix(ca.g, cb.g)) + toHex(mix(ca.b, cb.b));
+}
+
+function rgbaColor(hex, alpha) {
+  const { r, g, b } = hexToRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function applyThemeFrame(palette, gender, rand) {
+  const vars = {};
+  if (gender === "male") {
+    const accentSource = pickFrom(palette.glow, rand);
+    const secondSource = pickFrom(palette.glow, rand);
+    const angle = 140 + Math.round(rand() * 80);
+    const dark = palette.dark || palette.bg[2];
+    const top = mixColor(accentSource, "#ffffff", 0.13 + rand() * 0.07);
+    const bottom = mixColor(secondSource, "#ffffff", 0.09 + rand() * 0.07);
+    const soft = mixColor(accentSource, "#ffffff", 0.17 + rand() * 0.07);
+    const border = mixColor(secondSource, "#ffffff", 0.46 + rand() * 0.16);
+    const input = mixColor(accentSource, "#ffffff", 0.07 + rand() * 0.05);
+    const accent = mixColor(accentSource, dark, 0.78);
+    const shadow = mixColor(dark, accentSource, 0.36);
+    const navTop = mixColor(palette.bg[1], accentSource, 0.55);
+    const navBottom = mixColor(dark, palette.bg[1], 0.7);
+    vars["--frame-bg"] = `linear-gradient(${angle}deg, ${top}, ${bottom})`;
+    vars["--frame-bg-soft"] = rgbaColor(soft, 0.9);
+    vars["--frame-border"] = rgbaColor(border, 0.74);
+    vars["--frame-input"] = rgbaColor(input, 0.97);
+    vars["--frame-shadow"] = rgbaColor(shadow, 0.4);
+    vars["--page-accent"] = accent;
+    vars["--active-bg"] = `linear-gradient(135deg, ${accent}, ${mixColor(accentSource, "#ffffff", 0.55)})`;
+    vars["--site-nav-bg"] = `linear-gradient(180deg, ${rgbaColor(navTop, 0.93)}, ${rgbaColor(navBottom, 0.9)})`;
+    vars["--nav-link-bg"] = `linear-gradient(180deg, ${rgbaColor(top, 0.97)}, ${rgbaColor(bottom, 0.93)})`;
+    vars["--nav-link-color"] = "#263a63";
+    vars["--panel-tint"] = rgbaColor(mixColor(secondSource, "#ffffff", 0.32), 0.82);
+    vars["--chip-bg"] = rgbaColor(mixColor(accentSource, "#ffffff", 0.5), 0.86);
+    vars["--break-bg"] = rgbaColor(mixColor(secondSource, "#ffffff", 0.28), 0.62);
+    for (let i = 0; i < 4; i++) {
+      const color = palette.glow[i % palette.glow.length];
+      vars["--note-" + (i + 1)] = `linear-gradient(145deg, ${mixColor(color, palette.bg[1], 0.34)}, ${mixColor(color, dark, 0.1)})`;
+    }
+    vars["--note-board-bg"] = rgbaColor(palette.dark, 0.56);
+    vars["--note-board-border"] = rgbaColor(mixColor(accentSource, "#ffffff", 0.42), 0.7);
+    vars["--note-ink"] = "#eef5ff";
+    vars["--note-ink-soft"] = "#a9c3ea";
+    vars["--note-input-bg"] = rgbaColor(palette.dark, 0.72);
+    vars["--note-input-ink"] = "#eef5ff";
+    vars["--hero-bg"] = `linear-gradient(145deg, ${rgbaColor(mixColor(palette.bg[1], accentSource, 0.55), 0.97)}, ${rgbaColor(dark, 0.97)})`;
+    vars["--hero-border"] = rgbaColor(mixColor(secondSource, "#ffffff", 0.5), 0.78);
+    vars["--hero-title"] = mixColor(accentSource, "#ffffff", 0.3);
+  } else {
+    const first = pickFrom(palette.decor, rand);
+    const second = pickFrom(palette.decor, rand);
+    const angle = 140 + Math.round(rand() * 80);
+    const top = mixColor(first, "#ffffff", 0.14 + rand() * 0.08);
+    const bottom = mixColor(second, "#ffffff", 0.1 + rand() * 0.08);
+    const soft = mixColor(second, "#ffffff", 0.16 + rand() * 0.08);
+    const border = mixColor(first, "#ffffff", 0.42 + rand() * 0.16);
+    const input = mixColor(first, "#ffffff", 0.08 + rand() * 0.05);
+    const accent = mixColor(first, "#6b4a73", 0.78);
+    const deep = mixColor(second, "#6b4a73", 0.55);
+    const shadow = mixColor(deep, "#ffffff", 0.35);
+    vars["--frame-bg"] = `linear-gradient(${angle}deg, ${top}, ${bottom})`;
+    vars["--frame-bg-soft"] = rgbaColor(soft, 0.89);
+    vars["--frame-border"] = rgbaColor(border, 0.72);
+    vars["--frame-input"] = rgbaColor(input, 0.97);
+    vars["--frame-shadow"] = rgbaColor(shadow, 0.3);
+    vars["--page-accent"] = accent;
+    vars["--active-bg"] = `linear-gradient(135deg, ${accent}, ${mixColor(first, "#ffffff", 0.58)})`;
+    vars["--site-nav-bg"] = `linear-gradient(180deg, ${rgbaColor(top, 0.86)}, ${rgbaColor(bottom, 0.78)})`;
+    vars["--nav-link-bg"] = `linear-gradient(180deg, ${rgbaColor(top, 0.98)}, ${rgbaColor(bottom, 0.94)})`;
+    vars["--nav-link-color"] = "#52355f";
+    vars["--panel-tint"] = rgbaColor(mixColor(second, "#ffffff", 0.28), 0.84);
+    vars["--chip-bg"] = rgbaColor(mixColor(first, "#ffffff", 0.46), 0.86);
+    vars["--break-bg"] = rgbaColor(mixColor(second, "#ffffff", 0.26), 0.62);
+    for (let i = 0; i < 4; i++) {
+      const color = palette.decor[i % palette.decor.length];
+      vars["--note-" + (i + 1)] = mixColor(color, "#ffffff", 0.16 + (i % 2) * 0.04);
+    }
+    vars["--note-board-bg"] = rgbaColor(mixColor(palette.bg[0], "#ffffff", 0.5), 0.72);
+    vars["--note-board-border"] = rgbaColor(mixColor(first, "#ffffff", 0.38), 0.75);
+    vars["--note-ink"] = "#4a3b63";
+    vars["--note-ink-soft"] = "#5a4a73";
+    vars["--note-input-bg"] = rgbaColor(mixColor(first, "#ffffff", 0.06), 0.95);
+    vars["--note-input-ink"] = "#4a3b63";
+    vars["--hero-bg"] = `linear-gradient(145deg, ${rgbaColor(mixColor(first, "#ffffff", 0.13), 0.94)}, ${rgbaColor(mixColor(second, "#ffffff", 0.09), 0.92)})`;
+    vars["--hero-border"] = rgbaColor(mixColor(first, "#ffffff", 0.36), 0.86);
+    vars["--hero-title"] = mixColor(first, "#4a2b55", 0.35);
+  }
+  Object.entries(vars).forEach(([name, value]) => document.body.style.setProperty(name, value));
+}
+
+function buildFemaleMascotMarkup(palette, rand, index) {
+  const tint = palette.decor[index % palette.decor.length];
+  const fur = mixColor("#ffffff", tint, 0.86);
+  const furShade = mixColor("#fff6fb", tint, 0.72);
+  const inner = mixColor("#ffd0e2", tint, 0.55);
+  const blush = mixColor("#ff9ec4", "#ffffff", 0.55);
+  const accessory = pickFrom(["bow", "flower", "star", "bow"], rand);
+  let extra = "";
+  if (accessory === "bow") {
+    extra = `<g transform="translate(83 47) rotate(16)"><ellipse cx="-10" cy="0" rx="11" ry="7" fill="${palette.decor[0]}"/><ellipse cx="10" cy="0" rx="11" ry="7" fill="${palette.decor[0]}"/><circle r="4.5" fill="${palette.decor[1]}"/></g>`;
+  } else if (accessory === "flower") {
+    extra = `<g transform="translate(35 45)"><circle cy="-7" r="6" fill="${palette.decor[1]}"/><circle cx="7" r="6" fill="${palette.decor[1]}"/><circle cy="7" r="6" fill="${palette.decor[1]}"/><circle cx="-7" r="6" fill="${palette.decor[1]}"/><circle r="4.5" fill="${palette.decor[2]}"/></g>`;
+  } else if (accessory === "star") {
+    extra = `<g transform="translate(85 46)" fill="${palette.decor[1]}">${fourPointStar(0, 0, 11)}</g>`;
+  }
+  return `<ellipse cx="45" cy="30" rx="10" ry="27" fill="${fur}" transform="rotate(-8 45 30)"/>
+    <ellipse cx="45" cy="34" rx="5" ry="18" fill="${inner}" transform="rotate(-8 45 30)"/>
+    <ellipse cx="75" cy="30" rx="10" ry="27" fill="${fur}" transform="rotate(8 75 30)"/>
+    <ellipse cx="75" cy="34" rx="5" ry="18" fill="${inner}" transform="rotate(8 75 30)"/>
+    <ellipse cx="60" cy="112" rx="25" ry="23" fill="${furShade}"/>
+    <ellipse cx="60" cy="116" rx="14" ry="13" fill="#fffafc" opacity="0.75"/>
+    <circle cx="60" cy="78" r="27" fill="${fur}"/>
+    <circle cx="51" cy="74" r="3.5" fill="#4a3b63"/>
+    <circle cx="69" cy="74" r="3.5" fill="#4a3b63"/>
+    <circle cx="49.5" cy="72.5" r="1.1" fill="#ffffff"/>
+    <circle cx="67.5" cy="72.5" r="1.1" fill="#ffffff"/>
+    <ellipse cx="60" cy="84" rx="4" ry="3" fill="#ff9ec4"/>
+    <ellipse cx="43" cy="84" rx="5" ry="3.5" fill="${blush}" opacity="0.9"/>
+    <ellipse cx="77" cy="84" rx="5" ry="3.5" fill="${blush}" opacity="0.9"/>
+    <path d="M54 86 Q60 91 66 86" fill="none" stroke="#4a3b63" stroke-width="1.4" stroke-linecap="round"/>
+    <ellipse cx="50" cy="128" rx="8" ry="5" fill="${fur}"/>
+    <ellipse cx="70" cy="128" rx="8" ry="5" fill="${fur}"/>
+    ${extra}`;
+}
+
+function buildMaleMascotMarkup(palette, rand, index) {
+  const accents = palette.glow.slice();
+  const a = accents[index % accents.length];
+  const b = accents[(index + 1) % accents.length];
+  const dark = palette.dark || palette.bg[2];
+  const metal = mixColor(palette.bg[1], dark, 0.68);
+  const metalHi = mixColor(palette.bg[1], "#ffffff", 0.18);
+  const gid = "mascot-glow-" + index;
+  const mid = "mascot-metal-" + index;
+  const eyeVariant = Math.floor(rand() * 2);
+  const scarfSide = rand() < 0.5 ? -1 : 1;
+  const eyes =
+    eyeVariant === 0
+      ? `<polygon points="40,53 55,58 53,63 40,60" fill="${a}"/><polygon points="80,53 65,58 67,63 80,60" fill="${a}"/><line x1="43" y1="57" x2="50" y2="58.5" stroke="#ffffff" stroke-width="1.1" opacity="0.75"/><line x1="77" y1="57" x2="70" y2="58.5" stroke="#ffffff" stroke-width="1.1" opacity="0.75"/>`
+      : `<polygon points="40,55 56,55 52,62 40,62" fill="${a}"/><polygon points="80,55 64,55 68,62 80,62" fill="${a}"/><line x1="42" y1="58" x2="50" y2="58" stroke="#ffffff" stroke-width="1" opacity="0.65"/><line x1="78" y1="58" x2="70" y2="58" stroke="#ffffff" stroke-width="1" opacity="0.65"/>`;
+  return `<defs>
+    <radialGradient id="${gid}">
+      <stop offset="0" stop-color="${a}" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="${a}" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="${mid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${metalHi}"/>
+      <stop offset="1" stop-color="${metal}"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="60" cy="72" rx="50" ry="58" fill="url(#${gid})" opacity="0.55"/>
+  <g transform="translate(${scarfSide === -1 ? 120 : 0} 0) scale(${scarfSide} 1)">
+    <path d="M60 28 L54 10 L66 6 L68 28 Z" fill="${metal}" stroke="${a}" stroke-width="2"/>
+    <path d="M58 12 L64 9" stroke="${b}" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M30 34 L16 26 L20 46 L28 50 Z" fill="${metal}" stroke="${a}" stroke-width="2"/>
+    <path d="M90 34 L104 26 L100 46 L92 50 Z" fill="${metal}" stroke="${a}" stroke-width="2"/>
+    <path d="M28 42 L42 30 L78 30 L92 42 L92 70 L80 88 L40 88 L28 70 Z" fill="url(#${mid})" stroke="${a}" stroke-width="2.5"/>
+    <path d="M44 35 L60 41 L76 35" fill="none" stroke="${b}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M34 48 L86 48 L82 68 L38 68 Z" fill="#050914" stroke="${b}" stroke-width="1.7"/>
+    ${eyes}
+    <path d="M49 75 H71 M52 79 H68" stroke="${b}" stroke-width="2" stroke-linecap="round"/>
+    <path d="M42 88 L78 88 L74 96 L46 96 Z" fill="${metal}" stroke="${a}" stroke-width="1.7"/>
+    <path d="M34 96 L42 92 L78 92 L86 96 L82 122 L70 132 L50 132 L38 122 Z" fill="url(#${mid})" stroke="${a}" stroke-width="2.5"/>
+    <path d="M44 102 L60 96 L76 102 M46 116 L60 124 L74 116" fill="none" stroke="${a}" stroke-width="2" opacity="0.85"/>
+    <polygon points="60,102 68,110 60,120 52,110" fill="${dark}" stroke="${b}" stroke-width="2"/>
+    <polygon points="60,106 64,110 60,115 56,110" fill="${a}"/>
+    <path d="M30 98 L22 104 L20 122 L30 120 L36 104 Z" fill="${metal}" stroke="${a}" stroke-width="2"/>
+    <path d="M90 98 L98 104 L100 122 L90 120 L84 104 Z" fill="${metal}" stroke="${a}" stroke-width="2"/>
+    <path d="M40 124 L48 132 L46 138 L34 138 L32 126 Z" fill="${metal}" stroke="${b}" stroke-width="1.8"/>
+    <path d="M80 124 L72 132 L74 138 L86 138 L88 126 Z" fill="${metal}" stroke="${b}" stroke-width="1.8"/>
+    <path d="M74 92 Q96 94 102 116 Q90 106 78 104 Z" fill="${b}" opacity="0.9"/>
+    <path d="M46 42 L52 45 M74 42 L68 45" stroke="${a}" stroke-width="1.5" opacity="0.7"/>
+  </g>`;
+}
+
+function applyThemeMascots(palette, gender, rand) {
+  const mascots = document.querySelectorAll("svg.rabbit, svg.mini-rabbit:not(.fire-bunny)");
+  mascots.forEach((old, index) => {
+    const svg = old.cloneNode(false);
+    svg.setAttribute("viewBox", "0 0 120 140");
+    svg.setAttribute("aria-label", gender === "female" ? "กระต่ายน้อยน่ารัก" : "หุ่นยนต์สุดเท่");
+    svg.innerHTML =
+      gender === "female"
+        ? buildFemaleMascotMarkup(palette, rand, index)
+        : buildMaleMascotMarkup(palette, rand, index);
+    old.replaceWith(svg);
+  });
+}
+
+function applyUserTheme(user) {
+  document.body.classList.remove("user-theme-male", "user-theme-female", "has-user-theme");
+  THEME_STYLE_VARS.forEach((name) => document.body.style.removeProperty(name));
+  const oldLayer = document.getElementById("user-theme-bg");
+  if (oldLayer) oldLayer.remove();
+  if (!user) return;
+  const gender = user.gender === "male" || user.gender === "female" ? user.gender : "";
+  if (!gender) return;
+  const seed = hashText(`${user.id || 0}|${user.email || ""}|${gender}`);
+  const rand = makeRandom(seed);
+  const theme = gender === "male" ? buildMaleTheme(rand) : buildFemaleTheme(rand);
+  const layer = document.createElement("div");
+  layer.id = "user-theme-bg";
+  layer.className = "user-theme-bg";
+  layer.setAttribute("aria-hidden", "true");
+  layer.innerHTML = theme.svg;
+  document.body.classList.add("user-theme-" + gender, "has-user-theme");
+  document.body.prepend(layer);
+  applyThemeFrame(theme.palette, gender, makeRandom(seed ^ 0x9e3779b9));
+  applyThemeMascots(theme.palette, gender, makeRandom(seed ^ 0x85ebca6b));
+}
+
 // ---------- บัญชีผู้ใช้: เข้าสู่ระบบ สมัครสมาชิก โปรไฟล์ ----------
 
 function showAuthMessage(element, text, type) {
@@ -259,7 +1016,14 @@ if (document.getElementById("auth-nav")) {
   const authNav = document.getElementById("auth-nav");
   api("/api/auth/me")
     .then((user) => {
+      applyUserTheme(user);
       if (isLoginPage) {
+        const storedGender = document.querySelector(
+          `input[name="login-gender"][value="${user.gender === "female" ? "female" : "male"}"]`
+        );
+        if ((user.gender === "male" || user.gender === "female") && storedGender) {
+          storedGender.checked = true;
+        }
         authNav.href = "home.html";
         authNav.textContent = "เข้าสู่หน้าเว็บ";
         showAuthMessage(
@@ -315,8 +1079,16 @@ if (document.getElementById("login-form")) {
     event.preventDefault();
     const email = document.getElementById("login-email").value.trim();
     const password = document.getElementById("login-password").value;
+    const genderInput = loginForm.querySelector('input[name="login-gender"]:checked');
+    if (!genderInput) {
+      showAuthMessage(message, "กรุณาเลือกเพศก่อนเข้าสู่ระบบ", "error");
+      return;
+    }
     try {
-      await api("/api/auth/login", { method: "POST", body: { email, password } });
+      await api("/api/auth/login", {
+        method: "POST",
+        body: { email, password, gender: genderInput.value },
+      });
       window.location.href = "home.html";
     } catch (error) {
       showAuthMessage(message, error.message || "เข้าสู่ระบบไม่สำเร็จ", "error");
@@ -329,14 +1101,19 @@ if (document.getElementById("login-form")) {
     const email = document.getElementById("register-email").value.trim();
     const password = document.getElementById("register-password").value;
     const confirm = document.getElementById("register-confirm").value;
+    const genderInput = registerForm.querySelector('input[name="register-gender"]:checked');
     if (password !== confirm) {
       showAuthMessage(message, "รหัสผ่านทั้งสองช่องไม่ตรงกัน", "error");
+      return;
+    }
+    if (!genderInput) {
+      showAuthMessage(message, "กรุณาเลือกเพศก่อนสมัครสมาชิก", "error");
       return;
     }
     try {
       await api("/api/auth/register", {
         method: "POST",
-        body: { display_name, email, password },
+        body: { display_name, email, password, gender: genderInput.value },
       });
       window.location.href = "home.html";
     } catch (error) {
@@ -398,11 +1175,77 @@ if (document.getElementById("profile-form")) {
   const message = document.getElementById("profile-message");
   const profileForm = document.getElementById("profile-form");
   const passwordForm = document.getElementById("password-form");
+  const genderForm = document.getElementById("profile-gender-form");
   const avatarInput = document.getElementById("profile-avatar-input");
+  const avatarFileInput = document.getElementById("profile-avatar-file");
+  const avatarStatus = document.getElementById("avatar-upload-status");
   const logoutButton = document.getElementById("logout-button");
+  let currentAvatar = "🌸";
+
+  function isImageAvatar(value) {
+    return typeof value === "string" && value.startsWith("data:image/");
+  }
+
+  function renderAvatar(value) {
+    const box = document.getElementById("profile-avatar");
+    const avatar = value || "🌸";
+    box.textContent = "";
+    if (isImageAvatar(avatar)) {
+      const img = document.createElement("img");
+      img.src = avatar;
+      img.alt = "รูปโปรไฟล์";
+      box.appendChild(img);
+      return;
+    }
+    box.textContent = avatar;
+  }
+
+  function loadImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(img);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("ไม่สามารถใช้รูปนี้ได้"));
+      };
+      img.src = url;
+    });
+  }
+
+  async function resizeImageFile(file, size, quality) {
+    const img = await loadImageFile(file);
+    const width = img.naturalWidth || img.width;
+    const height = img.naturalHeight || img.height;
+    const side = Math.min(width, height);
+    const sx = (width - side) / 2;
+    const sy = (height - side) / 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, size, size);
+    context.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+    return canvas.toDataURL("image/jpeg", quality);
+  }
+
+  async function fileToAvatarDataUrl(file) {
+    if (!file.type.startsWith("image/")) throw new Error("กรุณาเลือกไฟล์รูปภาพ");
+    if (file.size > 10 * 1024 * 1024) throw new Error("ไฟล์รูปต้องมีขนาดไม่เกิน 10 MB");
+    let dataUrl = await resizeImageFile(file, 192, 0.82);
+    if (dataUrl.length > 90000) dataUrl = await resizeImageFile(file, 144, 0.72);
+    if (dataUrl.length > 90000) dataUrl = await resizeImageFile(file, 96, 0.65);
+    return dataUrl;
+  }
 
   function fillProfile(user) {
-    document.getElementById("profile-avatar").textContent = user.avatar || "🌸";
+    applyUserTheme(user);
+    currentAvatar = user.avatar || "🌸";
+    renderAvatar(currentAvatar);
     document.getElementById("profile-display-name").textContent = user.display_name;
     document.getElementById("profile-email").textContent = user.email;
     document.getElementById("profile-bio").textContent = user.bio || "ยังไม่มีคำแนะนำตัว";
@@ -412,7 +1255,16 @@ if (document.getElementById("profile-form")) {
     document.getElementById("profile-school-input").value = user.school || "";
     document.getElementById("profile-grade-input").value = user.grade || "";
     document.getElementById("profile-bio-input").value = user.bio || "";
-    avatarInput.value = user.avatar || "🌸";
+    avatarInput.value = isImageAvatar(currentAvatar) ? "" : currentAvatar;
+    if (avatarFileInput) avatarFileInput.value = "";
+    if (avatarStatus) {
+      avatarStatus.textContent = isImageAvatar(currentAvatar) ? "กำลังใช้รูปจากแกลเลอรี" : "";
+    }
+    if (genderForm) {
+      genderForm.querySelectorAll('input[name="profile-gender"]').forEach((radio) => {
+        radio.checked = radio.value === user.gender;
+      });
+    }
     const joined = new Date(user.created_at);
     document.getElementById("profile-joined").textContent = Number.isNaN(joined.getTime())
       ? ""
@@ -425,10 +1277,36 @@ if (document.getElementById("profile-form")) {
 
   document.querySelectorAll("[data-avatar]").forEach((button) => {
     button.addEventListener("click", () => {
-      avatarInput.value = button.dataset.avatar;
-      document.getElementById("profile-avatar").textContent = button.dataset.avatar;
+      currentAvatar = button.dataset.avatar;
+      avatarInput.value = currentAvatar;
+      renderAvatar(currentAvatar);
+      if (avatarFileInput) avatarFileInput.value = "";
+      if (avatarStatus) avatarStatus.textContent = "";
     });
   });
+
+  avatarInput.addEventListener("input", () => {
+    currentAvatar = avatarInput.value.trim() || "🌸";
+    renderAvatar(currentAvatar);
+    if (avatarFileInput) avatarFileInput.value = "";
+    if (avatarStatus) avatarStatus.textContent = "";
+  });
+
+  if (avatarFileInput) {
+    avatarFileInput.addEventListener("change", async () => {
+      const file = avatarFileInput.files && avatarFileInput.files[0];
+      if (!file) return;
+      try {
+        currentAvatar = await fileToAvatarDataUrl(file);
+        avatarInput.value = "";
+        renderAvatar(currentAvatar);
+        if (avatarStatus) avatarStatus.textContent = "ใช้รูปจากแกลเลอรีแล้ว กดบันทึกข้อมูลเพื่อบันทึก";
+      } catch (error) {
+        avatarFileInput.value = "";
+        showAuthMessage(message, error.message || "ไม่สามารถใช้รูปนี้ได้", "error");
+      }
+    });
+  }
 
   profileForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -440,7 +1318,7 @@ if (document.getElementById("profile-form")) {
           school: document.getElementById("profile-school-input").value.trim(),
           grade: document.getElementById("profile-grade-input").value.trim(),
           bio: document.getElementById("profile-bio-input").value.trim(),
-          avatar: avatarInput.value.trim(),
+          avatar: currentAvatar,
         },
       });
       fillProfile(updated);
@@ -449,6 +1327,27 @@ if (document.getElementById("profile-form")) {
       showAuthMessage(message, error.message || "บันทึกข้อมูลไม่สำเร็จ", "error");
     }
   });
+
+  if (genderForm) {
+    genderForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const selected = genderForm.querySelector('input[name="profile-gender"]:checked');
+      if (!selected) {
+        showAuthMessage(message, "กรุณาเลือกเพศ", "error");
+        return;
+      }
+      try {
+        const updated = await api("/api/profile/gender", {
+          method: "PUT",
+          body: { gender: selected.value },
+        });
+        fillProfile(updated);
+        showAuthMessage(message, "บันทึกเพศเรียบร้อยแล้ว", "success");
+      } catch (error) {
+        showAuthMessage(message, error.message || "บันทึกข้อมูลไม่สำเร็จ", "error");
+      }
+    });
+  }
 
   passwordForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -769,7 +1668,7 @@ if (document.getElementById("timer-display")) {
   }
 
   function renderFire() {
-    const goalSeconds = 300;
+    const goalSeconds = 1800;
     const perDay = new Map();
     studyLogs.forEach((log) => {
       const key = startOfDay(new Date(log.at)).getTime();
@@ -793,14 +1692,14 @@ if (document.getElementById("timer-display")) {
     fireHeading.classList.remove("mood-happy", "mood-angry");
     fireHeading.classList.add(fireLevel >= 1 ? "mood-happy" : "mood-angry");
 
-    const growth = Math.min(0.6 + Math.max(days - 1, 0) * 0.1, 1);
+    const growth = Math.min(0.6 + Math.max(days, 0) * 0.035, 1.35);
     bigRabbitBody.style.transform = "scale(" + growth + ")";
 
     if (fireLevel < 1) {
       fireScene.classList.add("dead");
       fireFlame.style.transform = "";
       if (todaySeconds === 0) {
-        fireStatus.textContent = "วันนี้ยังไม่ได้อ่านหนังสือ อ่านครบ 5 นาทีแล้วไฟจะเริ่มขึ้นนะ";
+        fireStatus.textContent = "วันนี้ยังไม่ได้อ่านหนังสือ อ่านให้ครบ 30 นาทีแล้วไฟจะเริ่มขึ้นนะ";
       } else {
         fireStatus.textContent =
           "วันนี้อ่านไปแล้ว " + durationText(todaySeconds) + " ขาดอีก " +
@@ -808,18 +1707,18 @@ if (document.getElementById("timer-display")) {
       }
     } else {
       fireScene.classList.add("burn");
-      const size = Math.min(1 + (fireLevel - 1) * 0.08, 2.4);
+      const size = Math.min(1 + Math.max(fireLevel - 1, 0) * 0.05, 2.1);
       fireFlame.style.transform = "scale(" + size + ")";
       fireStatus.textContent =
         todaySeconds >= goalSeconds
-          ? "วันนี้อ่านครบ 5 นาทีแล้ว ไฟสว่างขึ้น " + fireLevel +
-            " ระดับ กระต่ายโตขึ้นอีกนิด ทุกวันที่อ่านครบ 5 นาทีไฟจะโตขึ้น"
-          : "วันนี้ยังไม่ครบ 5 นาที (อ่านไปแล้ว " + durationText(todaySeconds) +
-            ") แต่ไฟยังติดจากวันก่อน อ่านครบ 5 นาทีวันนี้เพื่อไม่ให้ไฟดับนะ";
+          ? "วันนี้อ่านครบ 30 นาทีแล้ว ไฟโตขึ้นทีละนิด ระดับ " + fireLevel +
+            " กระต่ายโตขึ้นตามจำนวนวัน"
+          : "วันนี้ยังไม่ครบ 30 นาที (อ่านไปแล้ว " + durationText(todaySeconds) +
+            ") แต่ไฟยังติดจากวันก่อน อ่านให้ครบ 30 นาทีวันนี้เพื่อไม่ให้ไฟดับนะ";
     }
 
     fireDays.textContent =
-      "อ่านต่อเนื่องกัน " + days + " วัน (วันละ 5 นาที) · ถ้าขาดอ่านหนึ่งวัน ไฟดับและกระต่ายจะเริ่มใหม่หมด";
+      "อ่านต่อเนื่องกัน " + days + " วัน (วันละ 30 นาที) · ถ้าขาดอ่านหนึ่งวัน ไฟดับและกระต่ายจะเริ่มใหม่หมด";
 
     const blooms = document.querySelectorAll(".bloom");
     const show = Math.min(days, blooms.length);
@@ -2463,11 +3362,13 @@ const pageIcons = {
   "ห้องอ่านหนังสือ": "star",
   "โน้ตกำลังใจ": "heart",
   "งานกลุ่ม": "people",
-  "เกมจิ๊กซอว์": "puzzle",
+  "เกมต่างๆ": "puzzle",
+  "Mini Cafe": "star",
+  "Dream My Garden": "heart",
   "Homework & Exam Calendar": "calendar",
   "ตารางเรียนประจำสัปดาห์": "table",
   "Focus Room": "book",
-  "กองไฟความขยัน (วันละ 5 นาที)": "fire",
+  "กองไฟความขยัน (วันละ 30 นาที)": "fire",
   "สรุปเวลาอ่านในสัปดาห์": "chart",
   "Goal Achievement": "trophy",
   "งานกลุ่มของเรา": "people",
@@ -2526,3 +3427,2281 @@ const iconShapes = {
     heading.prepend(makeIcon(name, className));
   });
 })();
+
+// ---------- หน้าเกม Mini Cafe ----------
+
+if (document.getElementById("cafe-game")) {
+  const CAFE_MENU = [
+    { id: "thaiTea", name: "ชาไทย", kind: "drink", icon: "🧋", price: 22, unlock: 0, desc: "หวานมันกลมกล่อม" },
+    { id: "latte", name: "ลาเต้", kind: "drink", icon: "☕", price: 24, unlock: 0, desc: "กาแฟนมละมุน" },
+    { id: "cookie", name: "คุกกี้เนย", kind: "dessert", icon: "🍪", price: 18, unlock: 0, desc: "กรอบหอมเนย" },
+    { id: "matcha", name: "ชาเขียว", kind: "drink", icon: "🍵", price: 26, unlock: 28, desc: "ชาเขียวมัทฉะ" },
+    { id: "lemonTea", name: "ชามะนาว", kind: "drink", icon: "🍋", price: 24, unlock: 24, desc: "เปรี้ยวสดชื่น" },
+    { id: "americano", name: "อเมริกาโน่", kind: "drink", icon: "☕", price: 25, unlock: 32, desc: "กาแฟดำเข้ม" },
+    { id: "croissant", name: "ครัวซองต์", kind: "dessert", icon: "🥐", price: 24, unlock: 26, desc: "กรอบนอกนุ่มใน" },
+    { id: "pudding", name: "พุดดิ้งนม", kind: "dessert", icon: "🍮", price: 26, unlock: 32, desc: "นุ่มละมุน" },
+    { id: "brownie", name: "บราวนี่", kind: "dessert", icon: "🍫", price: 28, unlock: 36, desc: "ช็อกโกแลตเข้มข้น" },
+    { id: "cupcake", name: "คัพเค้ก", kind: "dessert", icon: "🧁", price: 30, unlock: 40, desc: "ครีมนุ่มหวาน" },
+  ];
+  const CAFE_DECOR = [
+    { id: "plant", name: "กระถางต้นไม้", icon: "🪴", cost: 35, desc: "เพิ่มความสดชื่น" },
+    { id: "rug", name: "พรมขนฟู", icon: "🧶", cost: 40, desc: "นุ่มสบายตา" },
+    { id: "lamp", name: "โคมไฟอุ่น ๆ", icon: "💡", cost: 45, desc: "บรรยากาศอบอุ่น" },
+    { id: "art", name: "ภาพวาดผนัง", icon: "🖼️", cost: 50, desc: "มุมถ่ายรูปน่ารัก" },
+    { id: "cushion", name: "หมอนนุ่ม ๆ", icon: "🧸", cost: 35, desc: "มุมนั่งชิล" },
+    { id: "cakeStand", name: "ชั้นวางขนม", icon: "🍰", cost: 55, desc: "โชว์ขนมหวาน" },
+  ];
+  const CAFE_STAFF = [
+    { id: "barista", name: "น้องฟอง", role: "บาริสต้า", icon: "🧑‍🍳", cost: 70, bonus: 2 },
+    { id: "cashier", name: "น้องยิ้ม", role: "แคชเชียร์", icon: "🧑‍💼", cost: 85, bonus: 3 },
+    { id: "baker", name: "น้องขนม", role: "คนทำขนม", icon: "👩‍🍳", cost: 95, bonus: 3 },
+    { id: "cleaner", name: "น้องสะอาด", role: "ดูแลร้าน", icon: "🧹", cost: 65, bonus: 1 },
+  ];
+  const CAFE_CUSTOMERS = [
+    { name: "น้องมะนาว", face: "🐰" },
+    { name: "น้องส้ม", face: "🐱" },
+    { name: "น้องฟ้า", face: "🐻" },
+    { name: "น้องมิ้นท์", face: "🐼" },
+    { name: "น้องพีช", face: "🦊" },
+  ];
+  const cafeRoot = document.getElementById("cafe-game");
+  const cafeMenuById = new Map(CAFE_MENU.map((item) => [item.id, item]));
+  const cafeDecorById = new Map(CAFE_DECOR.map((item) => [item.id, item]));
+  const cafeStaffById = new Map(CAFE_STAFF.map((item) => [item.id, item]));
+  const cafeStarterMenu = ["thaiTea", "latte", "cookie"];
+  let cafeState = defaultCafeState();
+  let cafeOrder = null;
+  let cafeTray = { drink: null, dessert: null };
+
+  function defaultCafeState() {
+    return { coins: 120, served: 0, unlocked: cafeStarterMenu.slice(), decor: [], staff: [] };
+  }
+
+  function normalizeCafeState(raw) {
+    const base = defaultCafeState();
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
+    base.coins = Number.isFinite(Number(raw.coins)) ? Math.max(0, Math.floor(Number(raw.coins))) : base.coins;
+    base.served = Number.isFinite(Number(raw.served)) ? Math.max(0, Math.floor(Number(raw.served))) : 0;
+    const unlocked = Array.isArray(raw.unlocked) ? raw.unlocked.filter((id) => cafeMenuById.has(id)) : [];
+    base.unlocked = Array.from(new Set([...cafeStarterMenu, ...unlocked]));
+    base.decor = Array.isArray(raw.decor)
+      ? Array.from(new Set(raw.decor.filter((id) => cafeDecorById.has(id))))
+      : [];
+    base.staff = Array.isArray(raw.staff)
+      ? Array.from(new Set(raw.staff.filter((id) => cafeStaffById.has(id))))
+      : [];
+    return base;
+  }
+
+  function cafeStaffBonus() {
+    return cafeState.staff.reduce((sum, id) => sum + (cafeStaffById.get(id)?.bonus || 0), 0);
+  }
+
+  function createCafeOrder() {
+    const drinks = cafeState.unlocked.filter((id) => cafeMenuById.get(id)?.kind === "drink");
+    const desserts = cafeState.unlocked.filter((id) => cafeMenuById.get(id)?.kind === "dessert");
+    if (!drinks.length || !desserts.length) return null;
+    const customer = CAFE_CUSTOMERS[Math.floor(Math.random() * CAFE_CUSTOMERS.length)];
+    return {
+      customer,
+      drink: drinks[Math.floor(Math.random() * drinks.length)],
+      dessert: desserts[Math.floor(Math.random() * desserts.length)],
+      tip: Math.floor(Math.random() * 7),
+    };
+  }
+
+  function showCafeMessage(text, success = false) {
+    const box = document.getElementById("cafe-message");
+    if (!box) return;
+    box.textContent = text;
+    box.className = "cafe-message" + (success ? " success" : "");
+  }
+
+  async function saveCafeState() {
+    try {
+      await api("/api/cafe-state", { method: "PUT", body: { state: cafeState } });
+    } catch (error) {
+      showCafeMessage(error.message || "บันทึกข้อมูลร้านไม่สำเร็จ");
+    }
+  }
+
+  function renderCafeStats() {
+    document.getElementById("cafe-coins").textContent = cafeState.coins.toLocaleString("th-TH");
+    document.getElementById("cafe-served").textContent = cafeState.served.toLocaleString("th-TH");
+    document.getElementById("cafe-staff-count").textContent = String(cafeState.staff.length);
+  }
+
+  function renderCafeOrder() {
+    const box = document.getElementById("cafe-order");
+    if (!cafeOrder) {
+      box.innerHTML = `<div class="cafe-customer"><span class="cafe-customer-face">🔔</span>ยังไม่มีออเดอร์ กด "ออเดอร์ใหม่" ได้เลย</div>`;
+      return;
+    }
+    const drink = cafeMenuById.get(cafeOrder.drink);
+    const dessert = cafeMenuById.get(cafeOrder.dessert);
+    const reward = drink.price + dessert.price + cafeOrder.tip + cafeStaffBonus();
+    box.innerHTML = `<div class="cafe-customer"><span class="cafe-customer-face">${cafeOrder.customer.face}</span>${cafeOrder.customer.name}</div>
+      <div class="cafe-order-items">
+        <span class="cafe-order-chip">${drink.icon} ${drink.name}</span>
+        <span class="cafe-order-chip">${dessert.icon} ${dessert.name}</span>
+      </div>
+      <span class="cafe-order-reward">รางวัล +${reward} เหรียญ</span>`;
+  }
+
+  function renderCafeTray() {
+    const tray = document.getElementById("cafe-tray");
+    const serve = document.getElementById("cafe-serve");
+    const items = [];
+    if (cafeTray.drink) {
+      const item = cafeMenuById.get(cafeTray.drink);
+      items.push(`<span class="cafe-tray-chip">${item.icon} ${item.name}</span>`);
+    }
+    if (cafeTray.dessert) {
+      const item = cafeMenuById.get(cafeTray.dessert);
+      items.push(`<span class="cafe-tray-chip">${item.icon} ${item.name}</span>`);
+    }
+    tray.innerHTML = items.length
+      ? items.join("")
+      : `<span class="cafe-tray-empty">ยังไม่ได้เลือกเครื่องดื่มและขนม</span>`;
+    serve.disabled = !(cafeTray.drink && cafeTray.dessert && cafeOrder);
+  }
+
+  function renderCafeStations() {
+    const drinks = cafeState.unlocked.filter((id) => cafeMenuById.get(id)?.kind === "drink");
+    const desserts = cafeState.unlocked.filter((id) => cafeMenuById.get(id)?.kind === "dessert");
+    const group = (title, kind, ids) => `<div class="cafe-station-group"><p class="cafe-station-title">${title}</p><div class="cafe-station-list">${ids
+      .map((id) => {
+        const item = cafeMenuById.get(id);
+        const selected = cafeTray[kind] === id ? " selected" : "";
+        return `<button type="button" class="cafe-item-btn${selected}" data-cafe-action="station" data-kind="${kind}" data-id="${id}">${item.icon} ${item.name}</button>`;
+      })
+      .join("")}</div></div>`;
+    document.getElementById("cafe-stations").innerHTML =
+      group("เครื่องดื่ม", "drink", drinks) + group("ขนม", "dessert", desserts);
+  }
+
+  function renderCafeShop() {
+    const decor = cafeState.decor
+      .map((id) => {
+        const item = cafeDecorById.get(id);
+        return item ? `<span class="cafe-decor-item ${item.id}">${item.icon}</span>` : "";
+      })
+      .join("");
+    const staff = cafeState.staff
+      .map((id) => {
+        const item = cafeStaffById.get(id);
+        return item ? `<span class="cafe-staff-avatar">${item.icon}<span>${item.name}</span></span>` : "";
+      })
+      .join("");
+    document.getElementById("cafe-shop").innerHTML = `
+      <div class="cafe-decor-layer">${decor}</div>
+      <div class="cafe-shop-window"></div>
+      <div class="cafe-shop-sign">Mini Cafe</div>
+      <div class="cafe-staff-layer">${staff}</div>
+      <div class="cafe-shop-counter"><span class="cafe-shop-machine">☕</span></div>`;
+  }
+
+  function renderCafeMenu() {
+    const box = document.getElementById("cafe-menu");
+    box.innerHTML = CAFE_MENU.map((item) => {
+      const unlocked = cafeState.unlocked.includes(item.id);
+      const action = unlocked
+        ? `<span class="cafe-owned">${item.unlock === 0 ? "เมนูพื้นฐาน" : "ปลดล็อกแล้ว"}</span>`
+        : `<button type="button" class="cafe-buy-btn" data-cafe-action="unlock" data-id="${item.id}">ปลดล็อก ${item.unlock} เหรียญ</button>`;
+      return `<div class="cafe-menu-item${unlocked ? "" : " locked"}">
+        <span class="cafe-menu-icon">${item.icon}</span>
+        <span class="cafe-menu-name">${item.name}</span>
+        <span class="cafe-menu-meta">${item.desc}<br>ราคาขาย ${item.price} เหรียญ</span>
+        ${action}
+      </div>`;
+    }).join("");
+  }
+
+  function renderCafeDecorShop() {
+    const box = document.getElementById("cafe-decor-shop");
+    box.innerHTML = CAFE_DECOR.map((item) => {
+      const owned = cafeState.decor.includes(item.id);
+      const action = owned
+        ? `<span class="cafe-owned">ตกแต่งแล้ว</span>`
+        : `<button type="button" class="cafe-buy-btn" data-cafe-action="buy-decor" data-id="${item.id}">ซื้อ ${item.cost} เหรียญ</button>`;
+      return `<div class="cafe-decor-card">
+        <span class="cafe-decor-icon">${item.icon}</span>
+        <span class="cafe-decor-name">${item.name}</span>
+        <span class="cafe-decor-meta">${item.desc}</span>
+        ${action}
+      </div>`;
+    }).join("");
+  }
+
+  function renderCafeStaffShop() {
+    const box = document.getElementById("cafe-staff-shop");
+    box.innerHTML = CAFE_STAFF.map((item) => {
+      const hired = cafeState.staff.includes(item.id);
+      const action = hired
+        ? `<span class="cafe-owned">จ้างแล้ว</span>`
+        : `<button type="button" class="cafe-buy-btn" data-cafe-action="hire" data-id="${item.id}">จ้าง ${item.cost} เหรียญ</button>`;
+      return `<div class="cafe-staff-card">
+        <span class="cafe-staff-icon">${item.icon}</span>
+        <span class="cafe-staff-name">${item.name}</span>
+        <span class="cafe-staff-meta">${item.role}<br>ช่วยเพิ่ม +${item.bonus} เหรียญ/ออเดอร์</span>
+        ${action}
+      </div>`;
+    }).join("");
+  }
+
+  function renderCafe() {
+    renderCafeStats();
+    renderCafeOrder();
+    renderCafeTray();
+    renderCafeStations();
+    renderCafeShop();
+    renderCafeMenu();
+    renderCafeDecorShop();
+    renderCafeStaffShop();
+  }
+
+  cafeRoot.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-cafe-action]");
+    if (!button) return;
+    const action = button.dataset.cafeAction;
+    const id = button.dataset.id;
+    if (action === "station") {
+      const kind = button.dataset.kind;
+      cafeTray[kind] = cafeTray[kind] === id ? null : id;
+      renderCafeStations();
+      renderCafeTray();
+      return;
+    }
+    if (action === "unlock") {
+      const item = cafeMenuById.get(id);
+      if (!item || cafeState.unlocked.includes(id)) return;
+      if (cafeState.coins < item.unlock) {
+        showCafeMessage(`เงินไม่พอ ต้องใช้ ${item.unlock} เหรียญ`);
+        return;
+      }
+      cafeState.coins -= item.unlock;
+      cafeState.unlocked.push(id);
+      showCafeMessage(`ปลดล็อกเมนู ${item.name} แล้ว!`, true);
+      saveCafeState();
+      renderCafe();
+      return;
+    }
+    if (action === "buy-decor") {
+      const item = cafeDecorById.get(id);
+      if (!item || cafeState.decor.includes(id)) return;
+      if (cafeState.coins < item.cost) {
+        showCafeMessage(`เงินไม่พอ ต้องใช้ ${item.cost} เหรียญ`);
+        return;
+      }
+      cafeState.coins -= item.cost;
+      cafeState.decor.push(id);
+      showCafeMessage(`ซื้อ ${item.name} มาตกแต่งร้านแล้ว!`, true);
+      saveCafeState();
+      renderCafe();
+      return;
+    }
+    if (action === "hire") {
+      const item = cafeStaffById.get(id);
+      if (!item || cafeState.staff.includes(id)) return;
+      if (cafeState.coins < item.cost) {
+        showCafeMessage(`เงินไม่พอ ต้องใช้ ${item.cost} เหรียญ`);
+        return;
+      }
+      cafeState.coins -= item.cost;
+      cafeState.staff.push(id);
+      showCafeMessage(`จ้าง ${item.name} (${item.role}) แล้ว!`, true);
+      saveCafeState();
+      renderCafe();
+    }
+  });
+
+  document.getElementById("cafe-new-order").addEventListener("click", () => {
+    cafeOrder = createCafeOrder();
+    cafeTray = { drink: null, dessert: null };
+    showCafeMessage("รับออเดอร์ใหม่แล้ว");
+    renderCafe();
+  });
+
+  document.getElementById("cafe-serve").addEventListener("click", () => {
+    if (!cafeOrder || !cafeTray.drink || !cafeTray.dessert) return;
+    if (cafeTray.drink !== cafeOrder.drink || cafeTray.dessert !== cafeOrder.dessert) {
+      showCafeMessage("ยังไม่ตรงกับออเดอร์ลูกค้า ลองเลือกใหม่อีกครั้งนะ");
+      return;
+    }
+    const drink = cafeMenuById.get(cafeOrder.drink);
+    const dessert = cafeMenuById.get(cafeOrder.dessert);
+    const reward = drink.price + dessert.price + cafeOrder.tip + cafeStaffBonus();
+    cafeState.coins += reward;
+    cafeState.served += 1;
+    showCafeMessage(`เสิร์ฟถูกต้อง! ได้รับ ${reward} เหรียญ`, true);
+    cafeTray = { drink: null, dessert: null };
+    cafeOrder = createCafeOrder();
+    saveCafeState();
+    renderCafe();
+  });
+
+  async function loadCafeState() {
+    try {
+      const result = await api("/api/cafe-state");
+      cafeState = normalizeCafeState(result?.state);
+    } catch {
+      cafeState = defaultCafeState();
+    }
+    cafeOrder = createCafeOrder();
+    renderCafe();
+  }
+
+  loadCafeState();
+}
+
+// ---------- หน้าเกม Dream My Garden ----------
+
+if (document.getElementById("garden-game")) {
+  const GARDEN_FLOWERS = [
+    { id: "daisy", name: "เดซี่", icon: "🌼", growSeconds: 15, stars: 8, xp: 12, level: 1 },
+    { id: "tulip", name: "ทิวลิป", icon: "🌷", growSeconds: 25, stars: 12, xp: 16, level: 1 },
+    { id: "rose", name: "กุหลาบ", icon: "🌹", growSeconds: 35, stars: 16, xp: 20, level: 2 },
+    { id: "sunflower", name: "ทานตะวัน", icon: "🌻", growSeconds: 45, stars: 22, xp: 26, level: 3 },
+    { id: "hibiscus", name: "ชบา", icon: "🌺", growSeconds: 60, stars: 28, xp: 32, level: 4 },
+    { id: "lotus", name: "บัว", icon: "🪷", growSeconds: 75, stars: 34, xp: 40, level: 5 },
+    { id: "sakura", name: "ซากุระ", icon: "🌸", growSeconds: 90, stars: 42, xp: 48, level: 6 },
+    { id: "orchid", name: "กล้วยไม้", icon: "🪻", growSeconds: 120, stars: 50, xp: 58, level: 8 },
+  ];
+  const GARDEN_BUTTERFLIES = [
+    { id: "blue", name: "ผีเสื้อฟ้า", icon: "🦋", color: "#6bb8ff", hue: 0 },
+    { id: "pink", name: "ผีเสื้อชมพู", icon: "🦋", color: "#ff8fb5", hue: 300 },
+    { id: "yellow", name: "ผีเสื้อเหลือง", icon: "🦋", color: "#ffd166", hue: 80 },
+    { id: "purple", name: "ผีเสื้อม่วง", icon: "🦋", color: "#b99cff", hue: 240 },
+    { id: "mint", name: "ผีเสื้อมรกต", icon: "🦋", color: "#6fe0b0", hue: 130 },
+  ];
+  const GARDEN_DECOR = [
+    { id: "fountain", name: "น้ำพุ", icon: "⛲", cost: 30, level: 1, desc: "น้ำพุกลางสวน" },
+    { id: "bench", name: "ม้านั่งไม้", icon: "🪑", cost: 18, level: 1, desc: "มุมนั่งพัก" },
+    { id: "mushroom", name: "เห็ดน่ารัก", icon: "🍄", cost: 20, level: 1, desc: "ของประดับจิ๋ว" },
+    { id: "lantern", name: "โคมไฟสวน", icon: "🏮", cost: 25, level: 2, desc: "แสงอบอุ่นยามค่ำ" },
+    { id: "teddy", name: "ตุ๊กตาหมี", icon: "🧸", cost: 28, level: 2, desc: "เพื่อนในสวน" },
+    { id: "moon", name: "จันทรา", icon: "🌙", cost: 35, level: 3, desc: "พระจันทร์ประดับสวน" },
+    { id: "arch", name: "ซุ้มประตูสวน", icon: "⛩️", cost: 45, level: 4, desc: "ทางเข้าสวนสวย ๆ" },
+    { id: "carousel", name: "ม้าหมุน", icon: "🎠", cost: 60, level: 6, desc: "ของเล่นชิ้นโปรด" },
+  ];
+  const GARDEN_THEMES = [
+    { id: "pastel", name: "สวนพาสเทล", icon: "☀️", cost: 0, level: 1, desc: "สวนดอกไม้สดใส" },
+    { id: "sakura", name: "สวนซากุระ", icon: "🌸", cost: 35, level: 2, desc: "กลีบซากุระโปรยปราย" },
+    { id: "starry", name: "สวนดวงดาว", icon: "🌙", cost: 55, level: 3, desc: "สวนยามค่ำคืน" },
+    { id: "ocean", name: "สวนริมทะเล", icon: "🌊", cost: 80, level: 5, desc: "ลมทะเลเย็นสบาย" },
+    { id: "moon", name: "สวนแสงจันทร์", icon: "✨", cost: 110, level: 7, desc: "ความฝันยามค่ำคืน" },
+  ];
+  const GARDEN_PLOT_COUNT = 6;
+  const gardenRoot = document.getElementById("garden-game");
+  const gardenFlowerById = new Map(GARDEN_FLOWERS.map((item) => [item.id, item]));
+  const gardenButterflyById = new Map(GARDEN_BUTTERFLIES.map((item) => [item.id, item]));
+  const gardenDecorById = new Map(GARDEN_DECOR.map((item) => [item.id, item]));
+  const gardenThemeById = new Map(GARDEN_THEMES.map((item) => [item.id, item]));
+  let gardenState = defaultGardenState();
+  let selectedSeed = "daisy";
+  let gardenSaveTimer = null;
+
+  function defaultGardenState() {
+    return {
+      level: 1,
+      xp: 0,
+      stars: 25,
+      totalStars: 25,
+      butterflies: {},
+      decor: [],
+      unlockedGardens: ["pastel"],
+      currentGarden: "pastel",
+      gardenFlowers: { pastel: [] },
+      startedAt: Date.now(),
+    };
+  }
+
+  function gardenXpNeeded(level) {
+    return 60 + (level - 1) * 45;
+  }
+
+  function normalizeGardenState(raw) {
+    const base = defaultGardenState();
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
+    base.startedAt = Number.isFinite(Number(raw.startedAt)) ? Number(raw.startedAt) : base.startedAt;
+    base.level = Number.isFinite(Number(raw.level)) ? Math.max(1, Math.min(30, Math.floor(Number(raw.level)))) : 1;
+    base.xp = Number.isFinite(Number(raw.xp)) ? Math.max(0, Math.floor(Number(raw.xp))) : 0;
+    base.stars = Number.isFinite(Number(raw.stars)) ? Math.max(0, Math.floor(Number(raw.stars))) : base.stars;
+    base.totalStars = Number.isFinite(Number(raw.totalStars)) ? Math.max(base.stars, Math.floor(Number(raw.totalStars))) : base.totalStars;
+    if (raw.butterflies && typeof raw.butterflies === "object" && !Array.isArray(raw.butterflies)) {
+      Object.keys(raw.butterflies).forEach((id) => {
+        if (gardenButterflyById.has(id)) {
+          const count = Math.max(0, Math.floor(Number(raw.butterflies[id]) || 0));
+          if (count > 0) base.butterflies[id] = count;
+        }
+      });
+    }
+    base.decor = Array.isArray(raw.decor)
+      ? Array.from(new Set(raw.decor.filter((id) => gardenDecorById.has(id))))
+      : [];
+    const unlocked = Array.isArray(raw.unlockedGardens)
+      ? raw.unlockedGardens.filter((id) => gardenThemeById.has(id))
+      : [];
+    base.unlockedGardens = Array.from(new Set(["pastel", ...unlocked]));
+    base.currentGarden = base.unlockedGardens.includes(raw.currentGarden) ? raw.currentGarden : "pastel";
+    base.unlockedGardens.forEach((gardenId) => {
+      const list = raw.gardenFlowers?.[gardenId];
+      if (!Array.isArray(list)) return;
+      const flowers = [];
+      list.forEach((flower) => {
+        if (!flower || !gardenFlowerById.has(flower.kind)) return;
+        const slot = Number(flower.slot);
+        if (!Number.isInteger(slot) || slot < 0 || slot >= GARDEN_PLOT_COUNT) return;
+        if (flowers.some((item) => item.slot === slot)) return;
+        flowers.push({
+          slot,
+          kind: flower.kind,
+          plantedAt: Number.isFinite(Number(flower.plantedAt)) ? Number(flower.plantedAt) : Date.now(),
+          boost: Number.isFinite(Number(flower.boost)) ? Math.max(0, Math.min(0.8, Number(flower.boost))) : 0,
+          lastWatered: Number.isFinite(Number(flower.lastWatered)) ? Number(flower.lastWatered) : 0,
+        });
+      });
+      base.gardenFlowers[gardenId] = flowers;
+    });
+    base.unlockedGardens.forEach((gardenId) => {
+      if (!Array.isArray(base.gardenFlowers[gardenId])) base.gardenFlowers[gardenId] = [];
+    });
+    return base;
+  }
+
+  function showGardenMessage(text, success = false) {
+    const box = document.getElementById("garden-message");
+    if (!box) return;
+    box.textContent = text;
+    box.className = "garden-message" + (success ? " success" : "");
+  }
+
+  function saveGardenState() {
+    clearTimeout(gardenSaveTimer);
+    gardenSaveTimer = setTimeout(async () => {
+      try {
+        await api("/api/garden-state", { method: "PUT", body: { state: gardenState } });
+      } catch (error) {
+        showGardenMessage(error.message || "บันทึกสวนไม่สำเร็จ");
+      }
+    }, 300);
+  }
+
+  function addGardenXp(amount) {
+    gardenState.xp += amount;
+    let leveled = false;
+    while (gardenState.level < 30 && gardenState.xp >= gardenXpNeeded(gardenState.level)) {
+      gardenState.xp -= gardenXpNeeded(gardenState.level);
+      gardenState.level += 1;
+      leveled = true;
+    }
+    return leveled;
+  }
+
+  function currentGardenFlowers() {
+    const id = gardenState.currentGarden;
+    if (!Array.isArray(gardenState.gardenFlowers[id])) gardenState.gardenFlowers[id] = [];
+    return gardenState.gardenFlowers[id];
+  }
+
+  function flowerProgress(flower) {
+    const kind = gardenFlowerById.get(flower.kind);
+    if (!kind) return 1;
+    const elapsed = Date.now() - flower.plantedAt;
+    return Math.max(0, Math.min(1, elapsed / (kind.growSeconds * 1000) + (flower.boost || 0)));
+  }
+
+  function gardenAgeText() {
+    const elapsed = Math.max(0, Date.now() - gardenState.startedAt);
+    const days = Math.floor(elapsed / 86400000);
+    const hours = Math.floor((elapsed % 86400000) / 3600000);
+    const minutes = Math.floor((elapsed % 3600000) / 60000);
+    if (days > 0) return "อายุสวน " + days + " วัน";
+    if (hours > 0) return "อายุสวน " + hours + " ชั่วโมง";
+    return "อายุสวน " + minutes + " นาที";
+  }
+
+  function gardenButterflyTotal() {
+    return Object.values(gardenState.butterflies).reduce((sum, n) => sum + n, 0);
+  }
+
+  function renderGardenStats() {
+    document.getElementById("garden-level").textContent = String(gardenState.level);
+    document.getElementById("garden-stars").textContent = gardenState.stars.toLocaleString("th-TH");
+    document.getElementById("garden-butterfly-count").textContent = String(gardenButterflyTotal());
+    document.getElementById("garden-unlocked-count").textContent = String(gardenState.unlockedGardens.length);
+    const need = gardenXpNeeded(gardenState.level);
+    document.getElementById("garden-xp-text").textContent = `${gardenState.xp} / ${need} XP`;
+    document.getElementById("garden-xp-fill").style.width = Math.min(100, Math.round((gardenState.xp / need) * 100)) + "%";
+    const theme = gardenThemeById.get(gardenState.currentGarden) || GARDEN_THEMES[0];
+    document.getElementById("garden-garden-name").textContent = `${theme.name} · ${gardenAgeText()}`;
+  }
+
+  function renderGardenSeeds() {
+    const box = document.getElementById("garden-seeds");
+    box.innerHTML = GARDEN_FLOWERS.map((flower) => {
+      const unlocked = gardenState.level >= flower.level;
+      const active = unlocked && selectedSeed === flower.id;
+      const extra = unlocked
+        ? `${flower.growSeconds} วิ · ${flower.stars} ดาว`
+        : `เลเวล ${flower.level}`;
+      return `<button type="button" class="garden-seed-btn${active ? " active" : ""}${unlocked ? "" : " locked"}" data-garden-seed="${flower.id}">
+        <span class="garden-seed-icon">${unlocked ? flower.icon : "🔒"}</span>
+        <span class="garden-seed-name">${flower.name}</span>
+        <span class="garden-seed-meta">${extra}</span>
+      </button>`;
+    }).join("");
+  }
+
+  function renderGardenPlots() {
+    const box = document.getElementById("garden-plots");
+    const flowers = currentGardenFlowers();
+    const seed = gardenFlowerById.get(selectedSeed) || GARDEN_FLOWERS[0];
+    let html = "";
+    for (let slot = 0; slot < GARDEN_PLOT_COUNT; slot++) {
+      const flower = flowers.find((item) => item.slot === slot);
+      if (!flower) {
+        html += `<button type="button" class="garden-plot empty" data-garden-plot="${slot}">
+          <span class="garden-plot-icon">🌱</span>
+          <span class="garden-plot-label">ปลูก ${seed.name}</span>
+        </button>`;
+        continue;
+      }
+      const kind = gardenFlowerById.get(flower.kind);
+      const progress = flowerProgress(flower);
+      const ready = progress >= 1;
+      const icon = progress < 0.25 ? "🌱" : progress < 0.75 ? "🌿" : kind.icon;
+      const label = ready ? `เก็บเกี่ยว!` : progress < 0.25 ? "เพิ่งปลูก" : "รดน้ำ";
+      const pct = Math.round(progress * 100);
+      html += `<button type="button" class="garden-plot${ready ? " ready" : ""}" data-garden-plot="${slot}">
+        <span class="garden-plot-icon">${icon}</span>
+        <span class="garden-plot-label">${label} ${ready ? "" : pct + "%"}</span>
+        <span class="garden-plot-bar"><span style="width:${pct}%"></span></span>
+      </button>`;
+    }
+    box.innerHTML = html;
+  }
+
+  function renderGardenDecorLayer() {
+    const layer = document.getElementById("garden-decor-layer");
+    layer.innerHTML = gardenState.decor
+      .map((id) => {
+        const item = gardenDecorById.get(id);
+        return item ? `<span class="garden-decor-item decor-${item.id}" title="${item.name}">${item.icon}</span>` : "";
+      })
+      .join("");
+    const scene = document.getElementById("garden-scene");
+    scene.className = "garden-scene garden-theme-" + gardenState.currentGarden;
+    const theme = gardenThemeById.get(gardenState.currentGarden) || GARDEN_THEMES[0];
+    const sun = scene.querySelector(".garden-sun");
+    if (sun) sun.textContent = theme.icon;
+  }
+
+  function renderGardenList() {
+    const box = document.getElementById("garden-list");
+    box.innerHTML = GARDEN_THEMES.map((theme) => {
+      const unlocked = gardenState.unlockedGardens.includes(theme.id);
+      const current = gardenState.currentGarden === theme.id;
+      const levelOk = gardenState.level >= theme.level;
+      let actionText;
+      if (current) actionText = "สวนปัจจุบัน";
+      else if (unlocked) actionText = "สลับมาสวนนี้";
+      else actionText = `ปลดล็อก ${theme.cost} ดาว (เลเวล ${theme.level})`;
+      const classes = "garden-option" + (current ? " current" : "") + (unlocked ? "" : " locked") + (!unlocked && !levelOk ? " level-locked" : "");
+      return `<button type="button" class="${classes}" data-garden-theme="${theme.id}">
+        <span class="garden-option-icon">${unlocked ? theme.icon : "🔒"}</span>
+        <span class="garden-option-name">${theme.name}</span>
+        <span class="garden-option-desc">${theme.desc}</span>
+        <span class="garden-option-action">${actionText}</span>
+      </button>`;
+    }).join("");
+  }
+
+  function renderGardenButterflies() {
+    const box = document.getElementById("garden-butterflies");
+    box.innerHTML = GARDEN_BUTTERFLIES.map((species) => {
+      const count = gardenState.butterflies[species.id] || 0;
+      return `<div class="garden-butterfly-card${count === 0 ? " missing" : ""}">
+        <span class="garden-butterfly-icon" style="filter: hue-rotate(${species.hue}deg) drop-shadow(0 0 5px ${species.color})">${species.icon}</span>
+        <span class="garden-butterfly-name">${species.name}</span>
+        <span class="garden-butterfly-count">×${count}</span>
+      </div>`;
+    }).join("");
+  }
+
+  function renderGardenDecorShop() {
+    const box = document.getElementById("garden-decor-shop");
+    box.innerHTML = GARDEN_DECOR.map((item) => {
+      const owned = gardenState.decor.includes(item.id);
+      const levelOk = gardenState.level >= item.level;
+      let action;
+      if (owned) action = `<span class="garden-owned">ตกแต่งแล้ว</span>`;
+      else if (!levelOk) action = `<span class="garden-locked-text">ต้องเลเวล ${item.level}</span>`;
+      else action = `<button type="button" class="garden-buy-btn" data-garden-decor="${item.id}">ซื้อ ${item.cost} ดาว</button>`;
+      return `<div class="garden-decor-card">
+        <span class="garden-decor-icon">${item.icon}</span>
+        <span class="garden-decor-name">${item.name}</span>
+        <span class="garden-decor-meta">${item.desc}</span>
+        ${action}
+      </div>`;
+    }).join("");
+  }
+
+  function renderGardenAll() {
+    renderGardenStats();
+    renderGardenSeeds();
+    renderGardenPlots();
+    renderGardenDecorLayer();
+    renderGardenList();
+    renderGardenButterflies();
+    renderGardenDecorShop();
+  }
+
+  gardenRoot.addEventListener("click", (event) => {
+    const seedBtn = event.target.closest("[data-garden-seed]");
+    if (seedBtn) {
+      const id = seedBtn.dataset.gardenSeed;
+      const flower = gardenFlowerById.get(id);
+      if (!flower) return;
+      if (gardenState.level < flower.level) {
+        showGardenMessage(`ดอกไม้นี้ปลดล็อกที่เลเวล ${flower.level}`);
+        return;
+      }
+      selectedSeed = id;
+      renderGardenSeeds();
+      renderGardenPlots();
+      return;
+    }
+
+    const plot = event.target.closest("[data-garden-plot]");
+    if (plot) {
+      const slot = Number(plot.dataset.gardenPlot);
+      const flowers = currentGardenFlowers();
+      const flower = flowers.find((item) => item.slot === slot);
+      if (!flower) {
+        flowers.push({ slot, kind: selectedSeed, plantedAt: Date.now(), boost: 0, lastWatered: 0 });
+        showGardenMessage(`ปลูก ${gardenFlowerById.get(selectedSeed).name} แล้ว! อย่าลืมรดน้ำนะ`, true);
+        saveGardenState();
+        renderGardenPlots();
+        return;
+      }
+      const progress = flowerProgress(flower);
+      if (progress >= 1) {
+        const kind = gardenFlowerById.get(flower.kind);
+        gardenState.gardenFlowers[gardenState.currentGarden] = flowers.filter((item) => item.slot !== slot);
+        gardenState.stars += kind.stars;
+        gardenState.totalStars += kind.stars;
+        const leveled = addGardenXp(kind.xp);
+        showGardenMessage(
+          `เก็บ ${kind.name} แล้ว! ได้ +${kind.stars} ดาว +${kind.xp} XP${leveled ? " · เลเวลอัป!" : ""}`,
+          true
+        );
+        saveGardenState();
+        renderGardenAll();
+        return;
+      }
+      const now = Date.now();
+      if ((flower.boost || 0) >= 0.6) {
+        showGardenMessage("ดอกนี้รดน้ำเต็มที่แล้ว รออีกนิดให้บานนะ");
+        return;
+      }
+      if (now - (flower.lastWatered || 0) < 4000) {
+        showGardenMessage("รอสักครู่ก่อนรดน้ำอีกครั้งนะ");
+        return;
+      }
+      flower.boost = Math.min(0.6, (flower.boost || 0) + 0.2);
+      flower.lastWatered = now;
+      const leveled = addGardenXp(2);
+      showGardenMessage(`รดน้ำแล้ว! ดอกไม้โตเร็วขึ้น${leveled ? " · เลเวลอัป!" : ""}`, true);
+      saveGardenState();
+      renderGardenStats();
+      renderGardenPlots();
+      renderGardenSeeds();
+      return;
+    }
+
+    const themeBtn = event.target.closest("[data-garden-theme]");
+    if (themeBtn) {
+      const theme = gardenThemeById.get(themeBtn.dataset.gardenTheme);
+      if (!theme) return;
+      if (gardenState.unlockedGardens.includes(theme.id)) {
+        if (gardenState.currentGarden !== theme.id) {
+          gardenState.currentGarden = theme.id;
+          showGardenMessage(`ย้ายมาที่ ${theme.name} แล้ว`, true);
+          saveGardenState();
+          renderGardenAll();
+        }
+        return;
+      }
+      if (gardenState.level < theme.level) {
+        showGardenMessage(`สวนนี้ปลดล็อกที่เลเวล ${theme.level}`);
+        return;
+      }
+      if (gardenState.stars < theme.cost) {
+        showGardenMessage(`ดาวไม่พอ ต้องใช้ ${theme.cost} ดาวเพื่อปลดล็อกสวนนี้`);
+        return;
+      }
+      gardenState.stars -= theme.cost;
+      gardenState.unlockedGardens.push(theme.id);
+      gardenState.gardenFlowers[theme.id] = [];
+      gardenState.currentGarden = theme.id;
+      showGardenMessage(`ปลดล็อก ${theme.name} แล้ว!`, true);
+      saveGardenState();
+      renderGardenAll();
+      return;
+    }
+
+    const decorBtn = event.target.closest("[data-garden-decor]");
+    if (decorBtn) {
+      const item = gardenDecorById.get(decorBtn.dataset.gardenDecor);
+      if (!item || gardenState.decor.includes(item.id)) return;
+      if (gardenState.level < item.level) {
+        showGardenMessage(`ของตกแต่งนี้ปลดล็อกที่เลเวล ${item.level}`);
+        return;
+      }
+      if (gardenState.stars < item.cost) {
+        showGardenMessage(`ดาวไม่พอ ต้องใช้ ${item.cost} ดาว`);
+        return;
+      }
+      gardenState.stars -= item.cost;
+      gardenState.decor.push(item.id);
+      showGardenMessage(`ซื้อ ${item.name} มาตกแต่งสวนแล้ว!`, true);
+      saveGardenState();
+      renderGardenAll();
+    }
+  });
+
+  function spawnGardenButterfly() {
+    if (document.hidden) return;
+    const layer = document.getElementById("garden-creatures");
+    if (!layer || layer.querySelectorAll(".garden-butterfly").length >= 2) return;
+    const species = GARDEN_BUTTERFLIES[Math.floor(Math.random() * GARDEN_BUTTERFLIES.length)];
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "garden-butterfly";
+    button.textContent = species.icon;
+    button.title = species.name;
+    button.setAttribute("aria-label", "เก็บ" + species.name);
+    button.style.left = 8 + Math.random() * 78 + "%";
+    button.style.top = 22 + Math.random() * 34 + "%";
+    button.style.filter = `hue-rotate(${species.hue}deg) drop-shadow(0 0 6px ${species.color})`;
+    button.addEventListener("click", () => {
+      button.remove();
+      gardenState.butterflies[species.id] = (gardenState.butterflies[species.id] || 0) + 1;
+      gardenState.stars += 3;
+      gardenState.totalStars += 3;
+      const leveled = addGardenXp(6);
+      showGardenMessage(`เก็บ${species.name}ได้! +3 ดาว +6 XP${leveled ? " · เลเวลอัป!" : ""}`, true);
+      saveGardenState();
+      renderGardenAll();
+    });
+    layer.appendChild(button);
+    setTimeout(() => button.remove(), 12000);
+  }
+
+  function spawnGardenStar() {
+    if (document.hidden) return;
+    const layer = document.getElementById("garden-creatures");
+    if (!layer || layer.querySelectorAll(".garden-falling-star").length >= 2) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "garden-falling-star";
+    button.textContent = "⭐";
+    button.setAttribute("aria-label", "เก็บดาวตก");
+    button.style.left = 7 + Math.random() * 84 + "%";
+    button.style.animationDuration = 4.2 + Math.random() * 1.8 + "s";
+    button.addEventListener("click", () => {
+      button.remove();
+      gardenState.stars += 2;
+      gardenState.totalStars += 2;
+      const leveled = addGardenXp(3);
+      showGardenMessage(`เก็บดาวตกได้! +2 ดาว +3 XP${leveled ? " · เลเวลอัป!" : ""}`, true);
+      saveGardenState();
+      renderGardenAll();
+    });
+    layer.appendChild(button);
+    setTimeout(() => button.remove(), 6500);
+  }
+
+  async function loadGardenState() {
+    try {
+      const result = await api("/api/garden-state");
+      gardenState = normalizeGardenState(result?.state);
+    } catch {
+      gardenState = defaultGardenState();
+    }
+    if (!GARDEN_FLOWERS.some((item) => item.id === selectedSeed && item.level <= gardenState.level)) {
+      selectedSeed = GARDEN_FLOWERS[0].id;
+    }
+    renderGardenAll();
+    setInterval(renderGardenPlots, 1000);
+    setInterval(spawnGardenButterfly, 6000);
+    setInterval(spawnGardenStar, 8500);
+    setTimeout(spawnGardenButterfly, 2500);
+    setTimeout(spawnGardenStar, 4000);
+  }
+
+  loadGardenState();
+}
+
+// ---------- หน้าเกม Block Puzzle ----------
+
+if (document.getElementById("bp-game")) {
+  const BP_SIZE = 10;
+  const BP_COLORS = 6;
+  const BP_MODES = {
+    easy: { label: "Easy", mult: 1, pool: "easy" },
+    normal: { label: "Normal", mult: 1.25, pool: "normal" },
+    challenge: { label: "Challenge", mult: 1.5, pool: "challenge" },
+  };
+  const BP_EASY_BASES = [
+    ["#"],
+    ["##"],
+    ["#", "#"],
+    ["###"],
+    ["#", "#", "#"],
+    ["##", "##"],
+    ["##", "#."],
+  ];
+  const BP_NORMAL_BASES = [
+    ...BP_EASY_BASES,
+    ["####"],
+    ["#", "#", "#", "#"],
+    ["###", ".#."],
+    ["##.", ".##"],
+    ["#.", "#.", "##"],
+    [".#", ".#", "##"],
+    ["###", "#.."],
+    ["###", "..#"],
+  ];
+  const BP_CHALLENGE_BASES = [
+    ...BP_NORMAL_BASES,
+    ["#####"],
+    ["#", "#", "#", "#", "#"],
+    [".#.", "###", ".#."],
+    ["#.", "#.", "#.", "##"],
+    ["###", "##."],
+    ["###", "#..", "#.."],
+    ["###", "###"],
+  ];
+
+  function bpNormalize(cells) {
+    let minR = Infinity;
+    let minC = Infinity;
+    cells.forEach(([r, c]) => {
+      minR = Math.min(minR, r);
+      minC = Math.min(minC, c);
+    });
+    const normalized = cells
+      .map(([r, c]) => [r - minR, c - minC])
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const h = Math.max(...normalized.map(([r]) => r)) + 1;
+    const w = Math.max(...normalized.map(([, c]) => c)) + 1;
+    return { cells: normalized, w, h };
+  }
+
+  function bpExpandShapes(bases) {
+    const seen = new Set();
+    const result = [];
+    bases.forEach((rows) => {
+      let cells = [];
+      rows.forEach((row, r) => {
+        [...row].forEach((ch, c) => {
+          if (ch === "#") cells.push([r, c]);
+        });
+      });
+      for (let i = 0; i < 4; i++) {
+        const shape = bpNormalize(cells);
+        const key = JSON.stringify(shape.cells);
+        if (!seen.has(key)) {
+          seen.add(key);
+          result.push(shape);
+        }
+        cells = cells.map(([r, c]) => [c, -r]);
+      }
+    });
+    return result;
+  }
+
+  const BP_POOLS = {
+    easy: bpExpandShapes(BP_EASY_BASES),
+    normal: bpExpandShapes(BP_NORMAL_BASES),
+    challenge: bpExpandShapes(BP_CHALLENGE_BASES),
+  };
+
+  const bpRoot = document.getElementById("bp-game");
+  const bpStartScreen = document.getElementById("bp-start-screen");
+  const bpPlayScreen = document.getElementById("bp-play-screen");
+  const bpBoardEl = document.getElementById("bp-board");
+  const bpTrayEl = document.getElementById("bp-tray");
+  const bpScoreEl = document.getElementById("bp-score");
+  const bpHighScoreEl = document.getElementById("bp-highscore");
+  const bpStartHighScoreEl = document.getElementById("bp-start-highscore");
+  const bpModeLabelEl = document.getElementById("bp-mode-label");
+  const bpPauseOverlay = document.getElementById("bp-pause-overlay");
+  const bpGameoverOverlay = document.getElementById("bp-gameover-overlay");
+  const bpFinalScoreEl = document.getElementById("bp-final-score");
+  const bpFinalHighScoreEl = document.getElementById("bp-final-highscore");
+  const bpPauseBtn = document.getElementById("bp-pause");
+  const bpSoundBtn = document.getElementById("bp-sound");
+  const bpMessageEl = document.getElementById("bp-message");
+
+  let bpBoard = Array.from({ length: BP_SIZE }, () => Array(BP_SIZE).fill(0));
+  let bpPieces = [null, null, null];
+  let bpSelected = null;
+  let bpMode = "normal";
+  let bpScore = 0;
+  let bpHighScore = 0;
+  let bpRunning = false;
+  let bpPaused = false;
+  let bpGameOver = false;
+  let bpAnimating = false;
+  let bpSoundOn = true;
+  let bpSuppressClick = false;
+  let bpAnimTimer = null;
+  let bpHighScoreTimer = null;
+  let bpDrag = null;
+  let bpAudioCtx = null;
+
+  function bpShowMessage(text, good = false) {
+    bpMessageEl.textContent = text;
+    bpMessageEl.className = "bp-message" + (good ? " good" : "");
+  }
+
+  function bpEnsureAudio() {
+    if (!bpAudioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) bpAudioCtx = new Ctx();
+    }
+    if (bpAudioCtx && bpAudioCtx.state === "suspended") {
+      bpAudioCtx.resume().catch(() => {});
+    }
+  }
+
+  function bpPlaySound(kind) {
+    if (!bpSoundOn) return;
+    bpEnsureAudio();
+    if (!bpAudioCtx) return;
+    const now = bpAudioCtx.currentTime;
+    let tones = [[540, 0, 0.09]];
+    if (kind === "clear") tones = [[660, 0, 0.13], [880, 0.08, 0.14], [1040, 0.16, 0.2]];
+    if (kind === "over") tones = [[392, 0, 0.18], [294, 0.16, 0.2], [196, 0.32, 0.3]];
+    tones.forEach(([freq, offset, dur]) => {
+      const osc = bpAudioCtx.createOscillator();
+      const gain = bpAudioCtx.createGain();
+      osc.type = kind === "place" ? "triangle" : "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(kind === "place" ? 0.07 : 0.1, now + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
+      osc.connect(gain);
+      gain.connect(bpAudioCtx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + dur + 0.03);
+    });
+  }
+
+  function bpRenderHud() {
+    bpScoreEl.textContent = bpScore.toLocaleString("th-TH");
+    bpHighScoreEl.textContent = bpHighScore.toLocaleString("th-TH");
+    bpStartHighScoreEl.textContent = bpHighScore.toLocaleString("th-TH");
+    bpModeLabelEl.textContent = BP_MODES[bpMode].label;
+  }
+
+  function bpRenderBoard(options = {}) {
+    const placed = new Set(options.placed || []);
+    const clearing = new Set(options.clearing || []);
+    const frag = document.createDocumentFragment();
+    for (let r = 0; r < BP_SIZE; r++) {
+      for (let c = 0; c < BP_SIZE; c++) {
+        const cell = document.createElement("div");
+        const value = bpBoard[r][c];
+        let cls = "bp-cell";
+        if (value) cls += " filled bp-color-" + value;
+        const key = r + "," + c;
+        if (placed.has(key)) cls += " placed";
+        if (clearing.has(key)) cls += " clearing";
+        cell.className = cls;
+        cell.dataset.row = r;
+        cell.dataset.col = c;
+        frag.appendChild(cell);
+      }
+    }
+    bpBoardEl.innerHTML = "";
+    bpBoardEl.appendChild(frag);
+  }
+
+  function bpRenderTray() {
+    bpTrayEl.innerHTML = "";
+    for (let i = 0; i < 3; i++) {
+      const slot = document.createElement("div");
+      slot.className = "bp-slot";
+      const piece = bpPieces[i];
+      if (!piece) {
+        const empty = document.createElement("span");
+        empty.className = "bp-slot-empty";
+        empty.textContent = "ว่าง";
+        slot.appendChild(empty);
+        bpTrayEl.appendChild(slot);
+        continue;
+      }
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "bp-piece" + (bpSelected === i ? " selected" : "");
+      button.dataset.pieceIndex = String(i);
+      button.setAttribute("aria-label", "บล็อกชิ้นที่ " + (i + 1));
+      const { shape, color } = piece;
+      button.style.setProperty(
+        "grid-template-columns",
+        `repeat(${shape.w}, var(--piece-cell, 21px))`
+      );
+      const occupied = new Set(shape.cells.map(([r, c]) => r + "," + c));
+      for (let r = 0; r < shape.h; r++) {
+        for (let c = 0; c < shape.w; c++) {
+          const cell = document.createElement("span");
+          cell.className = occupied.has(r + "," + c)
+            ? "bp-piece-cell bp-color-" + color
+            : "bp-piece-cell bp-piece-empty";
+          button.appendChild(cell);
+        }
+      }
+      slot.appendChild(button);
+      bpTrayEl.appendChild(slot);
+    }
+  }
+
+  function bpCanPlace(shape, row, col, board = bpBoard) {
+    if (row < 0 || col < 0 || row + shape.h > BP_SIZE || col + shape.w > BP_SIZE) return false;
+    return shape.cells.every(([r, c]) => board[row + r][col + c] === 0);
+  }
+
+  function bpPieceHasMove(piece) {
+    if (!piece) return false;
+    for (let r = 0; r <= BP_SIZE - piece.shape.h; r++) {
+      for (let c = 0; c <= BP_SIZE - piece.shape.w; c++) {
+        if (bpCanPlace(piece.shape, r, c)) return true;
+      }
+    }
+    return false;
+  }
+
+  function bpHasAnyMove() {
+    return bpPieces.some((piece) => bpPieceHasMove(piece));
+  }
+
+  function bpRandomPiece(modeKey) {
+    const mode = BP_MODES[modeKey];
+    const pool = BP_POOLS[mode.pool];
+    const weighted = pool.map((shape) => {
+      const n = shape.cells.length;
+      let weight = 1;
+      if (modeKey === "easy") weight = n <= 3 ? 4 : n === 4 ? 1.4 : 0;
+      else if (modeKey === "normal") weight = n <= 3 ? 2 : n === 4 ? 2.4 : n === 5 ? 0.8 : 0.5;
+      else weight = n <= 2 ? 0.5 : n <= 3 ? 1.2 : n === 4 ? 2.2 : 3.4;
+      return { shape, weight: Math.max(0.1, weight) };
+    });
+    const total = weighted.reduce((sum, item) => sum + item.weight, 0);
+    let roll = Math.random() * total;
+    let chosen = weighted[weighted.length - 1].shape;
+    for (const item of weighted) {
+      roll -= item.weight;
+      if (roll <= 0) {
+        chosen = item.shape;
+        break;
+      }
+    }
+    return { shape: chosen, color: 1 + Math.floor(Math.random() * BP_COLORS) };
+  }
+
+  function bpRefillTray() {
+    let tries = 0;
+    do {
+      bpPieces = [bpRandomPiece(bpMode), bpRandomPiece(bpMode), bpRandomPiece(bpMode)];
+      tries++;
+    } while (tries < 6 && !bpHasAnyMove());
+    bpSelected = null;
+  }
+
+  function bpFullLines() {
+    const rows = [];
+    const cols = [];
+    for (let r = 0; r < BP_SIZE; r++) {
+      if (bpBoard[r].every((value) => value !== 0)) rows.push(r);
+    }
+    for (let c = 0; c < BP_SIZE; c++) {
+      let full = true;
+      for (let r = 0; r < BP_SIZE; r++) {
+        if (bpBoard[r][c] === 0) {
+          full = false;
+          break;
+        }
+      }
+      if (full) cols.push(c);
+    }
+    return { rows, cols };
+  }
+
+  function bpAddScore(amount) {
+    bpScore += amount;
+    if (bpScore > bpHighScore) {
+      bpHighScore = bpScore;
+      clearTimeout(bpHighScoreTimer);
+      bpHighScoreTimer = setTimeout(bpPersistHighScore, 500);
+    }
+    bpRenderHud();
+  }
+
+  function bpPersistHighScore() {
+    clearTimeout(bpHighScoreTimer);
+    api("/api/block-puzzle-highscore", {
+      method: "PUT",
+      body: { high_score: bpHighScore },
+    })
+      .then((result) => {
+        if (result && Number(result.high_score) > bpHighScore) {
+          bpHighScore = Number(result.high_score);
+          bpRenderHud();
+        }
+      })
+      .catch(() => {});
+  }
+
+  function bpAfterPlacement() {
+    if (bpPieces.every((piece) => !piece)) bpRefillTray();
+    bpRenderTray();
+    bpPauseBtn.disabled = !bpRunning || bpGameOver;
+    if (!bpHasAnyMove()) {
+      bpEndGame();
+    }
+  }
+
+  function bpPlacePiece(index, row, col) {
+    if (!bpRunning || bpPaused || bpGameOver || bpAnimating) return false;
+    const piece = bpPieces[index];
+    if (!piece || !bpCanPlace(piece.shape, row, col)) return false;
+    bpAnimating = true;
+    bpSelected = null;
+    const placedKeys = [];
+    piece.shape.cells.forEach(([r, c]) => {
+      const rr = row + r;
+      const cc = col + c;
+      bpBoard[rr][cc] = piece.color;
+      placedKeys.push(rr + "," + cc);
+    });
+    const { rows, cols } = bpFullLines();
+    const clearedCount = rows.length + cols.length;
+    const nextBoard = bpBoard.map((line) => line.slice());
+    const clearingKeys = new Set();
+    if (clearedCount > 0) {
+      rows.forEach((r) => {
+        for (let c = 0; c < BP_SIZE; c++) {
+          nextBoard[r][c] = 0;
+          clearingKeys.add(r + "," + c);
+        }
+      });
+      cols.forEach((c) => {
+        for (let r = 0; r < BP_SIZE; r++) {
+          nextBoard[r][c] = 0;
+          clearingKeys.add(r + "," + c);
+        }
+      });
+    }
+    bpPieces[index] = null;
+    const mode = BP_MODES[bpMode];
+    let basePoints = piece.shape.cells.length * 2;
+    if (clearedCount > 0) {
+      const linePoints = clearedCount * 10 + (clearedCount > 1 ? (clearedCount - 1) * 15 : 0);
+      basePoints += linePoints;
+    }
+    const gained = Math.round(basePoints * mode.mult);
+    bpAddScore(gained);
+    if (clearedCount > 0) {
+      bpPlaySound("clear");
+      bpShowMessage(
+        clearedCount > 1
+          ? `ลบ ${clearedCount} แถว/คอลัมน์พร้อมกัน! โบนัส +${gained} คะแนน`
+          : `ลบแถว/คอลัมน์! +${gained} คะแนน`,
+        true
+      );
+      bpRenderBoard({ placed: placedKeys, clearing: [...clearingKeys] });
+      bpAnimTimer = setTimeout(() => {
+        bpBoard = nextBoard;
+        bpAnimTimer = null;
+        bpAnimating = false;
+        bpRenderBoard();
+        bpAfterPlacement();
+      }, 330);
+    } else {
+      bpPlaySound("place");
+      bpRenderBoard({ placed: placedKeys });
+      bpShowMessage(`วางบล็อกสำเร็จ +${gained} คะแนน`, true);
+      bpAnimating = false;
+      bpAfterPlacement();
+    }
+    return true;
+  }
+
+  function bpEndGame() {
+    bpRunning = false;
+    bpGameOver = true;
+    bpPaused = false;
+    bpSelected = null;
+    bpCancelDrag();
+    bpFinalScoreEl.textContent = bpScore.toLocaleString("th-TH");
+    bpFinalHighScoreEl.textContent = bpHighScore.toLocaleString("th-TH");
+    bpPauseOverlay.hidden = true;
+    bpGameoverOverlay.hidden = false;
+    bpPauseBtn.textContent = "หยุดชั่วคราว";
+    bpPauseBtn.disabled = true;
+    bpPlaySound("over");
+    bpPersistHighScore();
+    bpRenderTray();
+  }
+
+  function bpStartGame() {
+    clearTimeout(bpAnimTimer);
+    bpAnimTimer = null;
+    bpCancelDrag();
+    bpBoard = Array.from({ length: BP_SIZE }, () => Array(BP_SIZE).fill(0));
+    bpPieces = [null, null, null];
+    bpSelected = null;
+    bpScore = 0;
+    bpRunning = true;
+    bpPaused = false;
+    bpGameOver = false;
+    bpAnimating = false;
+    bpPauseOverlay.hidden = true;
+    bpGameoverOverlay.hidden = true;
+    bpPauseBtn.textContent = "หยุดชั่วคราว";
+    bpPauseBtn.disabled = false;
+    bpStartScreen.hidden = true;
+    bpPlayScreen.hidden = false;
+    bpRefillTray();
+    bpRenderBoard();
+    bpRenderTray();
+    bpRenderHud();
+    bpShowMessage("เริ่มเกมแล้ว! ลากหรือแตะบล็อกเพื่อวางบนกระดาน");
+  }
+
+  function bpTogglePause() {
+    if (!bpRunning || bpGameOver) return;
+    bpPaused = !bpPaused;
+    bpPauseOverlay.hidden = !bpPaused;
+    bpPauseBtn.textContent = bpPaused ? "เล่นต่อ" : "หยุดชั่วคราว";
+    if (bpPaused) bpCancelDrag();
+  }
+
+  function bpBackToStart() {
+    clearTimeout(bpAnimTimer);
+    bpAnimTimer = null;
+    bpCancelDrag();
+    bpRunning = false;
+    bpPaused = false;
+    bpGameOver = false;
+    bpAnimating = false;
+    bpPauseOverlay.hidden = true;
+    bpGameoverOverlay.hidden = true;
+    bpPlayScreen.hidden = true;
+    bpStartScreen.hidden = false;
+    bpRenderHud();
+  }
+
+  function bpClearPreview() {
+    bpBoardEl.querySelectorAll(".preview-ok, .preview-bad").forEach((cell) => {
+      cell.classList.remove("preview-ok", "preview-bad");
+    });
+  }
+
+  function bpShowPreview(shape, row, col, valid) {
+    bpClearPreview();
+    if (row === null || col === null) return;
+    shape.cells.forEach(([r, c]) => {
+      const rr = row + r;
+      const cc = col + c;
+      if (rr < 0 || cc < 0 || rr >= BP_SIZE || cc >= BP_SIZE) return;
+      const cell = bpBoardEl.querySelector(`.bp-cell[data-row="${rr}"][data-col="${cc}"]`);
+      if (cell) cell.classList.add(valid ? "preview-ok" : "preview-bad");
+    });
+  }
+
+  function bpBoardMetrics() {
+    const first = bpBoardEl.querySelector(".bp-cell");
+    if (!first) return null;
+    const firstRect = first.getBoundingClientRect();
+    const rightCell = bpBoardEl.querySelector('.bp-cell[data-row="0"][data-col="1"]');
+    const downCell = bpBoardEl.querySelector('.bp-cell[data-row="1"][data-col="0"]');
+    const rightRect = rightCell?.getBoundingClientRect();
+    const downRect = downCell?.getBoundingClientRect();
+    const gapX = rightRect ? Math.max(0, rightRect.left - firstRect.right) : 0;
+    const gapY = downRect ? Math.max(0, downRect.top - firstRect.bottom) : gapX;
+    return {
+      left: firstRect.left,
+      top: firstRect.top,
+      cellW: firstRect.width,
+      cellH: firstRect.height,
+      strideX: firstRect.width + gapX,
+      strideY: firstRect.height + gapY,
+    };
+  }
+
+  function bpTargetCell(clientX, clientY, shape) {
+    const metrics = bpBoardMetrics();
+    if (!metrics) return { row: -1, col: -1 };
+    const offsetX = ((shape.w - 1) * metrics.strideX) / 2;
+    const offsetY = ((shape.h - 1) * metrics.strideY) / 2;
+    const col = Math.round(
+      (clientX - (metrics.left + metrics.cellW / 2) - offsetX) / metrics.strideX
+    );
+    const row = Math.round(
+      (clientY - (metrics.top + metrics.cellH / 2) - offsetY) / metrics.strideY
+    );
+    return { row, col };
+  }
+
+  function bpCreateGhost(piece, clientX, clientY) {
+    const metrics = bpBoardMetrics();
+    const ghost = document.createElement("div");
+    ghost.className = "bp-drag-ghost";
+    const cellSize = Math.max(20, metrics ? metrics.cellW : 30);
+    ghost.style.setProperty("--ghost-cell", cellSize + "px");
+    ghost.style.gridTemplateColumns = `repeat(${piece.shape.w}, var(--ghost-cell))`;
+    const occupied = new Set(piece.shape.cells.map(([r, c]) => r + "," + c));
+    for (let r = 0; r < piece.shape.h; r++) {
+      for (let c = 0; c < piece.shape.w; c++) {
+        const cell = document.createElement("span");
+        cell.className = occupied.has(r + "," + c)
+          ? "bp-ghost-cell bp-color-" + piece.color
+          : "bp-ghost-cell bp-piece-empty";
+        ghost.appendChild(cell);
+      }
+    }
+    ghost.style.left = clientX + "px";
+    ghost.style.top = clientY + "px";
+    document.body.appendChild(ghost);
+    return ghost;
+  }
+
+  function bpCancelDrag() {
+    if (bpDrag?.ghost) bpDrag.ghost.remove();
+    bpDrag = null;
+    bpClearPreview();
+  }
+
+  bpTrayEl.addEventListener("pointerdown", (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    if (!bpRunning || bpPaused || bpGameOver || bpAnimating) return;
+    const button = event.target.closest(".bp-piece");
+    if (!button) return;
+    const index = Number(button.dataset.pieceIndex);
+    if (!bpPieces[index]) return;
+    bpDrag = {
+      index,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+      ghost: null,
+      row: -1,
+      col: -1,
+      valid: false,
+      pointerId: event.pointerId,
+    };
+    if (button.setPointerCapture) {
+      try {
+        button.setPointerCapture(event.pointerId);
+      } catch {}
+    }
+  });
+
+  document.addEventListener("pointermove", (event) => {
+    if (!bpDrag) return;
+    if (event.pointerId !== undefined && bpDrag.pointerId !== undefined && event.pointerId !== bpDrag.pointerId) return;
+    const dx = event.clientX - bpDrag.startX;
+    const dy = event.clientY - bpDrag.startY;
+    if (!bpDrag.moved && Math.hypot(dx, dy) < 7) return;
+    const piece = bpPieces[bpDrag.index];
+    if (!piece) {
+      bpCancelDrag();
+      return;
+    }
+    if (!bpDrag.moved) {
+      bpDrag.moved = true;
+      bpSelected = null;
+      bpTrayEl.querySelectorAll(".bp-piece.selected").forEach((el) => el.classList.remove("selected"));
+      bpDrag.ghost = bpCreateGhost(piece, event.clientX, event.clientY);
+    }
+    event.preventDefault();
+    bpDrag.ghost.style.left = event.clientX + "px";
+    bpDrag.ghost.style.top = event.clientY + "px";
+    const target = bpTargetCell(event.clientX, event.clientY, piece.shape);
+    bpDrag.row = target.row;
+    bpDrag.col = target.col;
+    bpDrag.valid = bpCanPlace(piece.shape, target.row, target.col);
+    bpShowPreview(piece.shape, target.row, target.col, bpDrag.valid);
+  });
+
+  function bpFinishDrag() {
+    if (!bpDrag) return;
+    const drag = bpDrag;
+    if (drag.ghost) drag.ghost.remove();
+    bpDrag = null;
+    bpClearPreview();
+    if (!drag.moved) return;
+    bpSuppressClick = true;
+    setTimeout(() => {
+      bpSuppressClick = false;
+    }, 0);
+    if (drag.valid) {
+      bpPlacePiece(drag.index, drag.row, drag.col);
+    } else if (drag.row >= 0 || drag.col >= 0) {
+      bpShowMessage("วางบล็อกตรงนี้ไม่ได้");
+    }
+  }
+
+  document.addEventListener("pointerup", bpFinishDrag);
+  document.addEventListener("pointercancel", bpFinishDrag);
+
+  bpTrayEl.addEventListener("click", (event) => {
+    if (bpSuppressClick) {
+      bpSuppressClick = false;
+      return;
+    }
+    const button = event.target.closest(".bp-piece");
+    if (!button) return;
+    if (!bpRunning || bpPaused || bpGameOver || bpAnimating) return;
+    const index = Number(button.dataset.pieceIndex);
+    if (!bpPieces[index]) return;
+    bpSelected = bpSelected === index ? null : index;
+    bpRenderTray();
+    bpShowMessage(bpSelected === null ? "ยกเลิกการเลือกบล็อก" : "เลือกบล็อกแล้ว แตะช่องบนกระดานเพื่อวาง");
+  });
+
+  bpBoardEl.addEventListener("click", (event) => {
+    const cell = event.target.closest(".bp-cell");
+    if (!cell) return;
+    if (!bpRunning || bpPaused || bpGameOver || bpAnimating) return;
+    if (bpSelected === null) return;
+    const row = Number(cell.dataset.row);
+    const col = Number(cell.dataset.col);
+    const placed = bpPlacePiece(bpSelected, row, col);
+    if (!placed) {
+      bpBoardEl.classList.remove("shake");
+      void bpBoardEl.offsetWidth;
+      bpBoardEl.classList.add("shake");
+      bpShowMessage("วางบล็อกตรงนี้ไม่ได้ ลองเลือกตำแหน่งอื่นนะ");
+    }
+  });
+
+  document.querySelectorAll("[data-bp-mode]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const mode = button.dataset.bpMode;
+      if (!BP_MODES[mode]) return;
+      bpMode = mode;
+      document.querySelectorAll("[data-bp-mode]").forEach((btn) => {
+        const active = btn === button;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+    });
+  });
+
+  document.getElementById("bp-play-now").addEventListener("click", () => {
+    bpEnsureAudio();
+    bpStartGame();
+  });
+
+  document.getElementById("bp-new-game").addEventListener("click", () => {
+    bpEnsureAudio();
+    bpStartGame();
+  });
+
+  bpPauseBtn.addEventListener("click", bpTogglePause);
+  document.getElementById("bp-resume").addEventListener("click", bpTogglePause);
+
+  bpSoundBtn.addEventListener("click", () => {
+    bpSoundOn = !bpSoundOn;
+    bpSoundBtn.setAttribute("aria-pressed", bpSoundOn ? "true" : "false");
+    bpSoundBtn.textContent = bpSoundOn ? "🔊 เสียงเปิด" : "🔇 เสียงปิด";
+    if (bpSoundOn) {
+      bpEnsureAudio();
+      bpPlaySound("place");
+    }
+  });
+
+  document.getElementById("bp-play-again").addEventListener("click", () => {
+    bpEnsureAudio();
+    bpStartGame();
+  });
+
+  document.getElementById("bp-back-start").addEventListener("click", bpBackToStart);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && bpRunning && !bpPaused && !bpGameOver) bpTogglePause();
+  });
+
+  async function bpLoadHighScore() {
+    try {
+      const result = await api("/api/block-puzzle-highscore");
+      bpHighScore = Number(result?.high_score) || 0;
+    } catch {
+      bpHighScore = 0;
+    }
+    bpRenderHud();
+  }
+
+  bpRenderBoard();
+  bpRenderTray();
+  bpRenderHud();
+  bpLoadHighScore();
+}
+
+// ---------- ตัวเลือกภาษา (i18n) ----------
+
+const I18N_LANGS = [
+  { code: "th", label: "🇹🇭 ไทย", htmlLang: "th" },
+  { code: "en", label: "🇬🇧 English", htmlLang: "en" },
+  { code: "zh", label: "🇨🇳 中文", htmlLang: "zh-CN" },
+  { code: "ja", label: "🇯🇵 日本語", htmlLang: "ja" },
+  { code: "ko", label: "🇰🇷 한국어", htmlLang: "ko" },
+  { code: "fr", label: "🇫🇷 Français", htmlLang: "fr" },
+  { code: "es", label: "🇪🇸 Español", htmlLang: "es" },
+  { code: "de", label: "🇩🇪 Deutsch", htmlLang: "de" },
+  { code: "vi", label: "🇻🇳 Tiếng Việt", htmlLang: "vi" },
+  { code: "id", label: "🇮🇩 Bahasa Indonesia", htmlLang: "id" },
+  { code: "ru", label: "🇷🇺 Русский", htmlLang: "ru" },
+];
+const I18N_INDEX = { en: 0, zh: 1, ja: 2, ko: 3 };
+const I18N_EXTRA_INDEX = { fr: 0, es: 1, de: 2, vi: 3, id: 4, ru: 5 };
+const I18N_DAYS = {
+  "อาทิตย์": ["Sunday", "星期日", "日曜日", "일요일"],
+  "จันทร์": ["Monday", "星期一", "月曜日", "월요일"],
+  "อังคาร": ["Tuesday", "星期二", "火曜日", "화요일"],
+  "พุธ": ["Wednesday", "星期三", "水曜日", "수요일"],
+  "พฤหัส": ["Thursday", "星期四", "木曜日", "목요일"],
+  "จ.": ["Mon", "一", "月", "월"],
+  "อ.": ["Tue", "二", "火", "화"],
+  "พ.": ["Wed", "三", "水", "수"],
+  "พฤ.": ["Thu", "四", "木", "목"],
+  "ศ.": ["Fri", "五", "金", "금"],
+  "ส.": ["Sat", "六", "土", "토"],
+  "อา.": ["Sun", "日", "日", "일"],
+};
+
+const I18N_WORDS = {
+  "ตาราง & การบ้าน": ["Calendar & Homework", "日历与作业", "カレンダーと宿題", "달력 및 숙제"],
+  "ห้องอ่านหนังสือ": ["Study Room", "自习室", "勉強部屋", "공부방"],
+  "โน้ตกำลังใจ": ["Encouragement Notes", "鼓励便签", "やる気メモ", "응원 메모"],
+  "งานกลุ่ม": ["Group Work", "小组作业", "グループワーク", "모둠 과제"],
+  "เกมต่างๆ": ["Games", "游戏", "ゲーム", "게임"],
+  "เลือกเกมที่อยากเล่นได้เลย": ["Choose a game to play", "选择想玩的游戏", "遊びたいゲームを選ぼう", "하고 싶은 게임을 골라 보세요"],
+  "ปลูกดอกไม้ รดน้ำ เก็บผีเสื้อและดาว ตกแต่งสวนด้วยน้ำพุ และปลดล็อกสวนใหม่": ["Plant flowers, water them, collect butterflies and stars, decorate with a fountain, and unlock new gardens", "种花、浇水、收集蝴蝶和星星、用喷泉装饰花园并解锁新花园", "花を植えて水やりし、蝶と星を集め、噴水で飾って新しい庭を解放しよう", "꽃을 심고 물을 주고 나비와 별을 모으고 분수로 꾸미고 새 정원을 잠금 해제하세요"],
+  "สวนแห่งความฝัน — ปลูกดอกไม้ รดน้ำ เก็บผีเสื้อและดาว ตกแต่งสวนด้วยน้ำพุและของน่ารัก ๆ": ["Dream My Garden — plant flowers, water them, collect butterflies and stars, and decorate with a fountain and cute items", "梦幻花园——种花、浇水、收集蝴蝶和星星，用喷泉和可爱装饰布置花园", "夢のガーデン — 花を植えて水をやり、蝶や星を集め、噴水やかわいい雑貨で庭を飾ろう", "꿈의 정원 — 꽃을 심고 물을 주고 나비와 별을 모으고 분수와 귀여운 소품으로 꾸며요"],
+  "สวนของฉัน": ["My Garden", "我的花园", "わたしの庭", "내 정원"],
+  "เลือกเมล็ดดอกไม้": ["Choose Flower Seeds", "选择花种", "花の種を選ぶ", "꽃씨 선택"],
+  "สะสมผีเสื้อ": ["Butterfly Collection", "蝴蝶收藏", "蝶のコレクション", "나비 컬렉션"],
+  "ตกแต่งสวน": ["Decorate Garden", "装饰花园", "庭の飾りつけ", "정원 꾸미기"],
+  "เลเวล": ["Level", "等级", "レベル", "레벨"],
+  "ดาว": ["Stars", "星星", "星", "별"],
+  "ผีเสื้อสะสม": ["Butterflies", "蝴蝶", "蝶", "나비"],
+  "สวนที่ปลดล็อก": ["Gardens unlocked", "已解锁花园", "解放した庭", "잠금 해제한 정원"],
+  "เกมวางบล็อกสีพาสเทลสุดน่ารัก วางบล็อกให้เต็มแถวหรือคอลัมน์เพื่อลบและทำคะแนน": ["A cute pastel block puzzle. Fill rows or columns to clear them and score points.", "可爱的粉彩方块拼图。填满行或列即可消除并得分。", "かわいいパステルのブロックパズル。行や列を埋めて消してスコアを稼ごう。", "귀여운 파스텔 블록 퍼즐. 행이나 열을 채워 지우고 점수를 얻으세요."],
+  "เล่นสบาย ๆ เหมาะกับมือใหม่": ["Relaxed play, great for beginners", "轻松玩法，适合新手", "初心者にもおすすめののんびりモード", "초보자에게 좋은 편안한 플레이"],
+  "ความท้าทายระดับปกติ": ["A balanced normal challenge", "普通难度的挑战", "ふつうの難易度に挑戦", "적당한 난이도의 도전"],
+  "บล็อกใหญ่ขึ้น ลุ้นคะแนนคูณพิเศษ": ["Bigger blocks and bonus score multiplier", "更大的方块和额外得分倍率", "大きなブロックとスコア倍率アップ", "더 큰 블록과 추가 점수 배율"],
+  "คะแนนสูงสุดของคุณ:": ["Your high score:", "你的最高分：", "あなたのハイスコア：", "내 최고 점수:"],
+  "วิธีเล่น": ["How to Play", "玩法说明", "遊び方", "플레이 방법"],
+  "คะแนน": ["Score", "得分", "スコア", "점수"],
+  "คะแนนสูงสุด": ["High Score", "最高分", "ハイスコア", "최고 점수"],
+  "โหมด": ["Mode", "模式", "モード", "모드"],
+  "เริ่มเกมใหม่": ["New Game", "新游戏", "新しいゲーム", "새 게임"],
+  "หยุดชั่วคราว": ["Pause", "暂停", "一時停止", "일시정지"],
+  "หยุดเกมชั่วคราว": ["Game Paused", "游戏已暂停", "ゲームを一時停止中", "게임 일시정지"],
+  "พักก่อนได้ตามสบาย แล้วค่อยเล่นต่อนะ": ["Take a break and continue whenever you are ready.", "休息一下，准备好再继续吧。", "ひと休みして、準備ができたら続けよう。", "잠시 쉬었다가 준비되면 계속하세요."],
+  "เล่นต่อ": ["Resume", "继续", "続きをプレイ", "계속하기"],
+  "คะแนนของคุณ:": ["Your score:", "你的得分：", "あなたのスコア：", "내 점수:"],
+  "เล่นอีกครั้ง": ["Play Again", "再玩一次", "もう一度プレイ", "다시 하기"],
+  "กลับหน้าเริ่มต้น": ["Back to Start", "返回开始页", "開始画面へ戻る", "시작 화면으로"],
+  "ลากบล็อกไปวาง หรือแตะเลือกบล็อกแล้วแตะช่องบนกระดาน": ["Drag a block to place it, or tap a block and then tap a board cell.", "拖动方块放置，或点选方块后再点击棋盘格子。", "ブロックをドラッグして置くか、ブロックを選んでマスをタップ。", "블록을 끌어 놓거나 블록을 선택한 뒤 칸을 탭하세요."],
+  "คาเฟ่น่ารัก ๆ ของเรา — รับออเดอร์ ชงเครื่องดื่ม ทำขนม ตกแต่งร้าน และจ้างพนักงาน": ["Our cute little cafe — take orders, make drinks and desserts, decorate, and hire staff", "我们可爱的小咖啡馆——接单、制作饮品和甜点、装饰店铺并雇佣员工", "かわいいカフェ — 注文を受けてドリンクやスイーツを作り、お店を飾ってスタッフを雇おう", "우리 귀여운 카페 — 주문 받고 음료와 디저트 만들고 가게 꾸미고 직원 채용하기"],
+  "เงินในร้าน": ["Shop coins", "店内金币", "お店のコイン", "가게 코인"],
+  "ออเดอร์ที่เสิร์ฟ": ["Orders served", "已完成订单", "提供した注文", "제공한 주문"],
+  "พนักงาน": ["Staff", "员工", "スタッフ", "직원"],
+  "ออเดอร์ลูกค้า": ["Customer Order", "顾客订单", "お客さんの注文", "고객 주문"],
+  "ออเดอร์ใหม่": ["New Order", "新订单", "新しい注文", "새 주문"],
+  "เสิร์ฟออเดอร์": ["Serve Order", "上餐", "注文を提供", "주문 제공"],
+  "ชงเครื่องดื่มและขนม": ["Make Drinks & Desserts", "制作饮品和甜点", "ドリンクとスイーツ作り", "음료와 디저트 만들기"],
+  "ร้านของเรา": ["Our Cafe", "我们的咖啡馆", "私たちのカフェ", "우리 카페"],
+  "สะสมเมนู": ["Menu Collection", "菜单收藏", "メニューコレクション", "메뉴 컬렉션"],
+  "ตกแต่งร้าน": ["Decorate Cafe", "装饰店铺", "お店の飾りつけ", "가게 꾸미기"],
+  "จ้างพนักงาน": ["Hire Staff", "雇佣员工", "スタッフを雇う", "직원 채용"],
+  "เครื่องดื่ม": ["Drinks", "饮品", "ドリンク", "음료"],
+  "ขนม": ["Desserts", "甜点", "スイーツ", "디저트"],
+  "ยังไม่ได้เลือกเครื่องดื่มและขนม": ["No items selected yet", "还没有选择饮品和甜点", "まだドリンクとスイーツを選んでいません", "아직 음료와 디저트를 선택하지 않았어요"],
+  "เมนูพื้นฐาน": ["Starter menu", "基础菜单", "基本メニュー", "기본 메뉴"],
+  "ปลดล็อกแล้ว": ["Unlocked", "已解锁", "解放済み", "잠금 해제됨"],
+  "ตกแต่งแล้ว": ["Decorated", "已装饰", "飾りつけ済み", "장식 완료"],
+  "จ้างแล้ว": ["Hired", "已雇佣", "雇用済み", "채용됨"],
+  "เข้าสู่ระบบ": ["Log In", "登录", "ログイン", "로그인"],
+  "โปรไฟล์": ["Profile", "个人资料", "プロフィール", "프로필"],
+  "เข้าสู่หน้าเว็บ": ["Enter Site", "进入网站", "サイトへ入る", "사이트 들어가기"],
+  "บัญชีผู้ใช้": ["Account", "账户", "アカウント", "계정"],
+  "กรุณาสมัครสมาชิกหรือเข้าสู่ระบบก่อนเข้าใช้งานเว็บไซต์": ["Please sign up or log in before using the website", "请先注册或登录后再使用网站", "ウェブサイトを使う前に新規登録またはログインしてください", "웹사이트를 이용하기 전에 회원가입 또는 로그인을 해주세요"],
+  "สมัครสมาชิก": ["Sign Up", "注册", "新規登録", "회원가입"],
+  "ลืมรหัสผ่าน": ["Forgot Password", "忘记密码", "パスワードを忘れた", "비밀번호 찾기"],
+  "อีเมล": ["Email", "邮箱", "メール", "이메일"],
+  "รหัสผ่าน": ["Password", "密码", "パスワード", "비밀번호"],
+  "ชื่อที่แสดง": ["Display Name", "显示名称", "表示名", "표시 이름"],
+  "เช่น มะปราง": ["e.g. Maprang", "例如：Mali", "例：さくら", "예: 지수"],
+  "รหัสผ่าน (อย่างน้อย 8 ตัวอักษร)": ["Password (at least 8 characters)", "密码（至少8个字符）", "パスワード（8文字以上）", "비밀번호 (8자 이상)"],
+  "ยืนยันรหัสผ่าน": ["Confirm Password", "确认密码", "パスワード確認", "비밀번호 확인"],
+  "อีเมลที่สมัครไว้": ["Registered Email", "注册邮箱", "登録メールアドレス", "가입 이메일"],
+  "ขอรหัสตั้งรหัสผ่านใหม่": ["Request Reset Code", "获取重置验证码", "再設定コードを送る", "재설정 코드 받기"],
+  "กรอกรหัส 6 หลักที่ระบบแสดง แล้วตั้งรหัสผ่านใหม่ (รหัสหมดอายุใน 15 นาที)": ["Enter the 6-digit code shown, then set a new password (code expires in 15 minutes)", "输入显示的6位验证码，然后设置新密码（验证码15分钟内有效）", "表示された6桁コードを入力して新しいパスワードを設定してください（コードは15分で期限切れ）", "표시된 6자리 코드를 입력하고 새 비밀번호를 설정하세요 (코드는 15분 후 만료)"],
+  "รหัส 6 หลัก": ["6-digit Code", "6位验证码", "6桁コード", "6자리 코드"],
+  "รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)": ["New Password (at least 8 characters)", "新密码（至少8个字符）", "新しいパスワード（8文字以上）", "새 비밀번호 (8자 이상)"],
+  "ยืนยันรหัสผ่านใหม่": ["Confirm New Password", "确认新密码", "新しいパスワード確認", "새 비밀번호 확인"],
+  "ตั้งรหัสผ่านใหม่": ["Set New Password", "设置新密码", "パスワード再設定", "새 비밀번호 설정"],
+  "รหัสผ่านถูกเข้ารหัสแบบ PBKDF2 และเก็บเซสชันในคุกกี้ HttpOnly": ["Passwords are hashed with PBKDF2 and sessions use HttpOnly cookies", "密码使用PBKDF2加密，会话保存在HttpOnly Cookie中", "パスワードはPBKDF2で暗号化し、セッションはHttpOnly Cookieに保存します", "비밀번호는 PBKDF2로 암호화되고 세션은 HttpOnly 쿠키에 저장됩니다"],
+  "โปรไฟล์ส่วนตัว": ["My Profile", "个人资料", "マイプロフィール", "내 프로필"],
+  "กำลังโหลด...": ["Loading...", "加载中...", "読み込み中...", "불러오는 중..."],
+  "โรงเรียน": ["School", "学校", "学校", "학교"],
+  "ระดับชั้น": ["Grade", "年级", "学年", "학년"],
+  "แก้ไขข้อมูลส่วนตัว": ["Edit Profile", "编辑个人资料", "プロフィール編集", "프로필 편집"],
+  "อวาตาร์ (อีโมจิ)": ["Avatar (Emoji)", "头像（表情符号）", "アバター（絵文字）", "아바타 (이모지)"],
+  "เช่น ม.2": ["e.g. Grade 8", "例如：初二", "例：中2", "예: 중2"],
+  "แนะนำตัวสั้น ๆ": ["Short Bio", "简短介绍", "自己紹介", "짧은 소개"],
+  "เขียนอะไรเกี่ยวกับตัวเองสั้น ๆ ก็ได้": ["Write a short introduction about yourself", "简单介绍一下自己吧", "自分のことを短く書いてみよう", "자신을 짧게 소개해 보세요"],
+  "บันทึกข้อมูล": ["Save Changes", "保存资料", "保存する", "저장"],
+  "เปลี่ยนรหัสผ่าน": ["Change Password", "修改密码", "パスワード変更", "비밀번호 변경"],
+  "รหัสผ่านปัจจุบัน": ["Current Password", "当前密码", "現在のパスワード", "현재 비밀번호"],
+  "ออกจากระบบ": ["Log Out", "退出登录", "ログアウト", "로그아웃"],
+  "การบ้าน": ["Homework", "作业", "宿題", "숙제"],
+  "ชื่อการบ้าน": ["Homework title", "作业名称", "宿題の名前", "숙제 이름"],
+  "วันส่งงาน": ["Due Date", "提交日期", "提出期限", "제출일"],
+  "วันสอบ": ["Exam Date", "考试日期", "試験日", "시험일"],
+  "เพิ่ม": ["Add", "添加", "追加", "추가"],
+  "ตารางเรียนประจำสัปดาห์": ["Weekly Class Schedule", "每周课程表", "週間時間割", "주간 시간표"],
+  "คาบ / เวลา": ["Period / Time", "节次 / 时间", "時限 / 時間", "교시 / 시간"],
+  "พักเที่ยง": ["Lunch Break", "午休", "昼休み", "점심시간"],
+  "พักกลางวัน": ["Lunch Break", "午餐时间", "昼休み", "점심시간"],
+  "เริ่มอ่าน": ["Start Reading", "开始阅读", "読書開始", "읽기 시작"],
+  "พัก": ["Pause", "暂停", "一時停止", "일시정지"],
+  "บันทึก": ["Save", "保存", "保存", "저장"],
+  "กองไฟความขยัน (วันละ 30 นาที)": ["Diligence Bonfire (30 min/day)", "勤奋篝火（每天30分钟）", "やる気の焚き火（1日30分）", "열정 모닥불 (하루 30분)"],
+  "สรุปเวลาอ่านในสัปดาห์": ["Weekly Reading Summary", "本周阅读总结", "今週の読書まとめ", "주간 독서 요약"],
+  "เขียนความประทับใจในตัวเองและการอ่านหนังสือในสัปดาห์นี้...": ["Write something encouraging about yourself and your reading this week...", "写下本周对自己的鼓励和阅读感想...", "今週の自分への励ましや読書の感想を書こう...", "이번 주 자신과 독서에 대한 응원을 적어 보세요..."],
+  "แปะโน้ต": ["Post Note", "贴上便签", "メモを貼る", "메모 붙이기"],
+  "งานกลุ่มของเรา": ["Our Group Work", "我们的小组作业", "みんなのグループワーク", "우리 모둠 과제"],
+  "ชื่องาน": ["Task Title", "任务名称", "課題名", "과제 이름"],
+  "เช่น ทำสไลด์นำเสนอ": ["e.g. Make presentation slides", "例如：制作演示文稿", "例：スライド作成", "예: 발표 슬라이드 만들기"],
+  "รายวิชา": ["Subject", "科目", "教科", "과목"],
+  "เช่น คณิตศาสตร์": ["e.g. Mathematics", "例如：数学", "例：数学", "예: 수학"],
+  "ผู้รับผิดชอบงาน": ["Owner", "负责人", "担当者", "담당자"],
+  "ชื่อสมาชิกในกลุ่ม": ["Group member name", "小组成员姓名", "グループメンバー名", "모둠원 이름"],
+  "วันกำหนดส่ง": ["Due Date", "截止日期", "締め切り", "마감일"],
+  "รายละเอียดงาน": ["Task Details", "任务详情", "課題の詳細", "과제 상세"],
+  "เขียนรายละเอียดของงานกลุ่ม": ["Describe the group task", "写下小组作业的详细内容", "グループ課題の内容を書く", "모둠 과제 내용을 적어 주세요"],
+  "เพิ่มงาน": ["Add Task", "添加任务", "課題を追加", "과제 추가"],
+  "ยังไม่ได้มอบหมาย": ["Unassigned", "未分配", "未担当", "미배정"],
+  "ยังไม่มีงานกลุ่ม เพิ่มงานแรกได้เลย": ["No group tasks yet. Add your first task!", "还没有小组作业，添加第一个吧！", "グループ課題はまだありません。最初の課題を追加しよう！", "아직 모둠 과제가 없어요. 첫 과제를 추가해 보세요!"],
+  "ยังไม่มีขั้นตอนย่อย เพิ่มขั้นตอนได้ไม่จำกัด แล้วติ๊กเมื่อทำเสร็จ เปอร์เซ็นต์จะคำนวณให้เอง": ["No sub-steps yet. Add as many as you like, check them off when done, and progress is calculated automatically.", "还没有子步骤。可以添加任意步骤，完成后勾选，系统会自动计算进度。", "サブステップはまだありません。いくつでも追加でき、完了したらチェックすると進捗が自動計算されます。", "세부 단계가 없어요. 원하는 만큼 추가하고 완료하면 체크하세요. 진행률은 자동 계산됩니다."],
+  "ติ๊กว่าขั้นตอนนี้เสร็จแล้ว": ["Mark this step as done", "勾选此步骤已完成", "このステップを完了にする", "이 단계를 완료로 표시"],
+  "เสร็จครบทุกขั้นตอนแล้ว!": ["All steps completed!", "所有步骤都完成了！", "すべてのステップが完了！", "모든 단계를 완료했어요!"],
+  "งานที่ยังเหลือ": ["Remaining tasks", "剩余工作", "残っている作業", "남은 작업"],
+  "ขั้นตอนย่อย": ["Sub-steps", "子步骤", "サブステップ", "세부 단계"],
+  "เช่น หาข้อมูล / ทำสไลด์ / ส่งไฟล์": ["e.g. Research / Make slides / Submit file", "例如：查找资料 / 制作幻灯片 / 提交文件", "例：調べる / スライド作成 / ファイル提出", "예: 자료 조사 / 슬라이드 제작 / 파일 제출"],
+  "ผู้รับผิดชอบขั้นตอน": ["Step owner", "步骤负责人", "ステップ担当者", "단계 담당자"],
+  "ชื่อสมาชิก": ["Member name", "成员姓名", "メンバー名", "멤버 이름"],
+  "เพิ่มขั้นตอน": ["Add Step", "添加步骤", "ステップ追加", "단계 추가"],
+  "ความคืบหน้ารวมทั้งกลุ่ม": ["Overall group progress", "小组合计进度", "グループ全体の進捗", "모둠 전체 진행률"],
+  "ลบ": ["Delete", "删除", "削除", "삭제"],
+  "เกมต่อภาพความรู้": ["Knowledge Jigsaw", "知识拼图", "知識パズル", "지식 직소"],
+  "เลือกหมวดหมู่และระดับความยาก แล้วกดปุ่ม \"เริ่มเกม\" — หนึ่งเกมมีเวลา 30 นาที และกรอกคะแนนเองได้ที่ช่องคะแนน": ["Choose a category and difficulty, then press \"Start Game\" — each game lasts 30 minutes and you can enter your score manually.", "选择分类和难度后点击“开始游戏”——每局30分钟，可在分数栏自行填写分数。", "カテゴリーと難易度を選んで「ゲーム開始」を押してください。1回30分で、スコアは自分で入力できます。", "카테고리와 난이도를 고른 뒤 \"게임 시작\"을 누르세요. 한 게임은 30분이며 점수는 직접 입력할 수 있어요."],
+  "กดปุ่ม \"เริ่มเกม\" หรือกดตรงนี้": ["Press \"Start Game\" or tap here", "点击“开始游戏”或点这里", "「ゲーム開始」を押すか、ここをタップ", "\"게임 시작\"을 누르거나 여기를 탭하세요"],
+  "เพื่อเริ่มต่อภาพ": ["to start the puzzle", "开始拼图", "パズルを始める", "퍼즐 시작"],
+  "เริ่มเกม": ["Start Game", "开始游戏", "ゲーム開始", "게임 시작"],
+  "คำใบ้ (เหลือ 3)": ["Hint (3 left)", "提示（剩3次）", "ヒント（残り3）", "힌트 (3회 남음)"],
+  "สลับชิ้นใหม่": ["Shuffle Pieces", "重新打乱", "ピースをシャッフル", "조각 섞기"],
+  "เก่งมาก! ต่อสำเร็จ": ["Great job! Puzzle complete", "太棒了！拼图完成", "すごい！完成しました", "잘했어요! 퍼즐 완성"],
+  "เล่นอีกครั้ง": ["Play Again", "再玩一次", "もう一度プレイ", "다시 하기"],
+  "สุ่มภาพใหม่": ["Random New Picture", "随机换图", "ランダムに新しい画像", "새 이미지 랜덤"],
+  "เวลาที่เหลือ": ["Time Left", "剩余时间", "残り時間", "남은 시간"],
+  "คะแนน (กรอกเอง)": ["Score (enter manually)", "分数（自己填写）", "スコア（入力）", "점수 (직접 입력)"],
+  "ต่อถูกแล้ว": ["Correct Pieces", "已拼对", "正しく配置", "맞춘 조각"],
+  "สลับไปแล้ว": ["Moves Made", "已移动", "移動回数", "이동 횟수"],
+  "หมวดหมู่": ["Category", "分类", "カテゴリー", "카테고리"],
+  "ระดับความยาก": ["Difficulty", "难度", "難易度", "난이도"],
+  "ง่าย 3×2": ["Easy 3×2", "简单 3×2", "かんたん 3×2", "쉬움 3×2"],
+  "ปกติ 4×3": ["Normal 4×3", "普通 4×3", "ふつう 4×3", "보통 4×3"],
+  "ยาก 6×4": ["Hard 6×4", "困难 6×4", "むずかしい 6×4", "어려움 6×4"],
+  "วิธีเล่นเกมจิ๊กซอว์": ["How to Play Jigsaw", "拼图玩法", "パズルの遊び方", "직소 퍼즐 방법"],
+  "จิ๊กซอว์คือเกมต่อภาพ ภาพหนึ่งถูกตัดเป็นชิ้น ๆ แล้วสลับตำแหน่งกันไว้ หน้าที่ของเราคือสลับชิ้นกลับให้กลายเป็นภาพเดิมให้ไวที่สุด": ["Jigsaw is a picture puzzle. A picture is cut into pieces and shuffled. Swap the pieces back to the original picture as fast as you can.", "拼图是把一张图片切成小块并打乱位置的游戏，任务是在最快时间内把小块换回原图。", "ジグソーパズルは、絵をピースに切ってシャッフルしたゲームです。できるだけ早く元の絵に戻しましょう。", "직소 퍼즐은 그림을 조각으로 잘라 섞어 놓은 게임입니다. 최대한 빨리 원래 그림으로 되돌려 놓으세요."],
+  "เลือกหมวดหมู่ ภาพความรู้ และระดับความยาก (ง่าย 3×2, ปกติ 4×3, ยาก 6×4) แล้วกดปุ่ม \"เริ่มเกม\" นาฬิกาจะเริ่มนับถอยหลังจาก 30:00 ทันที": ["Choose a category, knowledge picture, and difficulty (Easy 3×2, Normal 4×3, Hard 6×4), then press \"Start Game\". The timer immediately counts down from 30:00.", "选择分类、知识图片和难度（简单3×2、普通4×3、困难6×4），然后点击“开始游戏”，计时器会立即从30:00开始倒计时。", "カテゴリー、知識画像、難易度（かんたん3×2、ふつう4×3、むずかしい6×4）を選んで「ゲーム開始」を押すと、30:00からカウントダウンが始まります。", "카테고리, 지식 그림, 난이도(쉬움 3×2, 보통 4×3, 어려움 6×4)를 고른 뒤 \"게임 시작\"을 누르면 30:00부터 타이머가 시작됩니다."],
+  "กดชิ้นแรก แล้วกดชิ้นที่สอง ชิ้นทั้งสองจะสลับที่กันทันที ดู \"ภาพต้นฉบับ\" ข้าง ๆ เป็นแนวทางได้": ["Tap the first piece, then the second piece. They swap immediately. Use the original picture beside it as a guide.", "点击第一块，再点击第二块，两块会立即交换位置。可以参考旁边的原图。", "1つ目のピースを押してから2つ目のピースを押すと、すぐに入れ替わります。横の元の画像を参考にしましょう。", "첫 번째 조각을 누른 뒤 두 번째 조각을 누르면 바로 바뀝니다. 옆의 원본 이미지를 참고하세요."],
+  "ชิ้นที่อยู่ตรงตำแหน่งแล้วจะมีติ๊กเขียว และขยับไม่ได้อีก": ["Pieces in the correct position get a green check and can no longer be moved.", "位置正确的拼图块会出现绿色对勾，不能再移动。", "正しい位置にあるピースには緑のチェックが付き、動かせなくなります。", "제자리에 맞은 조각은 초록색 체크가 붙고 더 이상 움직이지 않습니다."],
+  "ติดตรงไหนกดปุ่ม \"คำใบ้\" ได้ 3 ครั้ง คำใบ้จะช่วยวางชิ้นที่ยังผิดตำแหน่งให้ถูก 1 ชิ้น": ["Stuck? Press \"Hint\" up to 3 times. Each hint places one wrong piece in the right spot.", "卡住了可以按“提示”最多3次，每次提示会把一块放错位置的拼图放到正确位置。", "困ったら「ヒント」を3回まで使えます。1回で間違っているピースを1つ正しい位置に置きます。", "막히면 \"힌트\"를 3번까지 사용할 수 있습니다. 힌트 1개당 잘못 놓인 조각 1개를 제자리에 놓아 줍니다."],
+  "หนึ่งเกมมีเวลา 30 นาที ถ้าหมดเวลาก่อนต่อครบต้องกด \"สลับชิ้นใหม่\" เพื่อเริ่มเกมใหม่ และพิมพ์คะแนนเองได้ที่ช่องคะแนน": ["Each game lasts 30 minutes. If time runs out before completion, press \"Shuffle Pieces\" to restart and enter your score in the score box.", "每局30分钟。如果时间到还没拼完，请点击“重新打乱”重新开始，并在分数栏填写分数。", "1回30分です。時間切れになったら「ピースをシャッフル」で最初からやり直し、スコア欄に点数を入力してください。", "한 게임은 30분입니다. 시간 안에 다 맞추지 못하면 \"조각 섞기\"를 눌러 다시 시작하고 점수 칸에 점수를 입력하세요."],
+  "ต่อครบทุกชิ้นจะได้ดาว คะแนนสรุป และความรู้จากภาพนั้น แล้วกด \"เล่นภาพถัดไป\" ต่อได้เลย": ["Complete all pieces to get stars, a score summary, and a fact about the picture. Then press \"Next Picture\" to continue.", "拼完所有拼图块可获得星星、分数总结和图片小知识，然后点击“下一张图片”继续。", "すべてのピースを完成させると星、スコアまとめ、画像の豆知識がもらえます。「次の画像」を押して続けましょう。", "모든 조각을 맞추면 별, 점수 요약, 그림 상식이 나옵니다. \"다음 그림\"을 눌러 계속하세요."],
+  "ประวัติการเล่นล่าสุด": ["Recent Play History", "最近游戏记录", "最近のプレイ履歴", "최근 플레이 기록"],
+  "ยังไม่มีประวัติการเล่น": ["No play history yet", "还没有游戏记录", "プレイ履歴はまだありません", "아직 플레이 기록이 없어요"],
+  "ยังไม่มีโน้ตเลย เขียนความประทับใจแรกแล้วกดแปะโน้ตได้เลย": ["No notes yet. Write your first encouraging note and press Post Note.", "还没有便签，写下第一条鼓励的话并点击贴上便签吧。", "メモはまだありません。最初の励ましを書いてメモを貼ってみよう。", "아직 메모가 없어요. 첫 응원 메시지를 적고 메모 붙이기를 눌러 보세요."],
+  "ทั้งหมด": ["All", "全部", "すべて", "전체"],
+  "หมดเวลา!": ["Time is up!", "时间到！", "時間切れ！", "시간 종료!"],
+  "กดปุ่ม \"สลับชิ้นใหม่\" เพื่อเริ่มเกมใหม่": ["Press \"Shuffle Pieces\" to start a new game", "点击“重新打乱”开始新游戏", "「ピースをシャッフル」を押して新しいゲームを始めてください", "\"조각 섞기\"를 눌러 새 게임을 시작하세요"],
+  "ใช้เวลา": ["Time", "用时", "時間", "시간"],
+  "ความรู้จากภาพ": ["Fact about", "图片小知识", "画像の豆知識", "그림 상식"],
+  "ยังไม่มีคำแนะนำตัว": ["No bio yet", "还没有个人介绍", "自己紹介はまだありません", "아직 소개가 없어요"],
+  "เป็นสมาชิกเมื่อ": ["Member since", "注册于", "登録日", "가입일"],
+  "ยังไม่มีโน้ต": ["No notes yet", "还没有便签", "メモはまだありません", "아직 메모가 없어요"],
+  "วันนี้ยังไม่ได้อ่านหนังสือ อ่านให้ครบ 30 นาทีแล้วไฟจะเริ่มขึ้นนะ": ["You have not read today. Read for 30 minutes to light the fire!", "今天还没阅读，读满30分钟火就会亮起来哦", "今日はまだ読書していません。30分読むと火がつきますよ", "오늘은 아직 읽지 않았어요. 30분 읽으면 불이 켜져요"],
+  "คุณเข้าสู่ระบบอยู่แล้ว กดปุ่มด้านบนหรือกรอกข้อมูลเพื่อเข้าสู่ระบบอีกครั้งได้เลย": ["You are already logged in. Use the button above to enter the site or log in again.", "你已经登录，可以点击上面的按钮进入网站或再次登录。", "すでにログイン済みです。上のボタンからサイトへ入るか、もう一度ログインできます。", "이미 로그인되어 있어요. 위 버튼으로 사이트에 들어가거나 다시 로그인할 수 있어요."],
+  "รหัสผ่านทั้งสองช่องไม่ตรงกัน": ["Passwords do not match", "两次输入的密码不一致", "パスワードが一致しません", "비밀번호가 일치하지 않습니다"],
+  "รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน": ["New passwords do not match", "两次输入的新密码不一致", "新しいパスワードが一致しません", "새 비밀번호가 일치하지 않습니다"],
+  "ตั้งรหัสผ่านใหม่สำเร็จ กรุณาเข้าสู่ระบบ": ["Password reset successful. Please log in.", "新密码设置成功，请登录。", "パスワード再設定が完了しました。ログインしてください。", "비밀번호 재설정이 완료되었습니다. 로그인해 주세요."],
+  "บันทึกข้อมูลผู้ใช้เรียบร้อยแล้ว": ["Profile saved successfully", "个人资料已保存", "プロフィールを保存しました", "프로필이 저장되었습니다"],
+  "เปลี่ยนเพศ": ["Change gender", "修改性别", "性別を変更", "성별 변경"],
+  "เลือกเพศ": ["Select gender", "选择性别", "性別を選択", "성별 선택"],
+  "บันทึกเพศ": ["Save gender", "保存性别", "性別を保存", "성별 저장"],
+  "บันทึกเพศเรียบร้อยแล้ว": ["Gender saved successfully", "性别已保存", "性別を保存しました", "성별이 저장되었습니다"],
+  "บันทึกข้อมูลไม่สำเร็จ": ["Could not save profile", "保存失败", "保存に失敗しました", "저장하지 못했습니다"],
+  "เปลี่ยนรหัสผ่านสำเร็จ": ["Password changed successfully", "密码修改成功", "パスワードを変更しました", "비밀번호가 변경되었습니다"],
+  "เปลี่ยนรหัสผ่านไม่สำเร็จ": ["Could not change password", "密码修改失败", "パスワード変更に失敗しました", "비밀번호를 변경하지 못했습니다"],
+  "เข้าสู่ระบบไม่สำเร็จ": ["Login failed", "登录失败", "ログインに失敗しました", "로그인하지 못했습니다"],
+  "สมัครสมาชิกไม่สำเร็จ": ["Sign up failed", "注册失败", "新規登録に失敗しました", "회원가입하지 못했습니다"],
+  "ขอรหัสไม่สำเร็จ": ["Could not request code", "获取验证码失败", "コードを取得できませんでした", "코드를 요청하지 못했습니다"],
+  "ตั้งรหัสผ่านใหม่ไม่สำเร็จ": ["Could not reset password", "重置密码失败", "再設定に失敗しました", "비밀번호를 재설정하지 못했습니다"],
+  "อีเมลไม่ถูกต้อง": ["Invalid email", "邮箱格式不正确", "メールアドレスが正しくありません", "이메일이 올바르지 않습니다"],
+  "อีเมลนี้สมัครสมาชิกแล้ว": ["This email is already registered", "该邮箱已注册", "このメールは登録済みです", "이미 가입된 이메일입니다"],
+  "อีเมลหรือรหัสผ่านไม่ถูกต้อง": ["Incorrect email or password", "邮箱或密码错误", "メールまたはパスワードが違います", "이메일 또는 비밀번호가 올바르지 않습니다"],
+  "ต้องกรอกอีเมลและรหัสผ่าน": ["Please enter email and password", "请输入邮箱和密码", "メールとパスワードを入力してください", "이메일과 비밀번호를 입력하세요"],
+  "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร": ["Password must be at least 8 characters", "密码至少需要8个字符", "パスワードは8文字以上必要です", "비밀번호는 8자 이상이어야 합니다"],
+  "กรุณาเข้าสู่ระบบก่อนใช้งาน": ["Please log in first", "请先登录", "先にログインしてください", "먼저 로그인해 주세요"],
+  "รหัสไม่ถูกต้องหรือหมดอายุ": ["Invalid or expired code", "验证码错误或已过期", "コードが違うか期限切れです", "코드가 잘못되었거나 만료되었습니다"],
+  "ชื่อที่แสดงต้องมี 1-60 ตัวอักษร": ["Display name must be 1-60 characters", "显示名称需为1-60个字符", "表示名は1〜60文字にしてください", "표시 이름은 1~60자여야 합니다"],
+  "รหัสผ่านปัจจุบันไม่ถูกต้อง": ["Current password is incorrect", "当前密码不正确", "現在のパスワードが正しくありません", "현재 비밀번호가 올바르지 않습니다"],
+  "รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร": ["New password must be at least 8 characters", "新密码至少需要8个字符", "新しいパスワードは8文字以上必要です", "새 비밀번호는 8자 이상이어야 합니다"],
+  "ระบบสุริยะ": ["Solar System", "太阳系", "太陽系", "태양계"],
+  "วัฏจักรน้ำ": ["Water Cycle", "水循环", "水の循環", "물의 순환"],
+  "ส่วนประกอบของดอกไม้": ["Parts of a Flower", "花的组成部分", "花のつくり", "꽃의 구조"],
+  "สีรุ้งเจ็ดสี": ["Seven Rainbow Colors", "七彩彩虹", "七色の虹", "무지개 일곱 색"],
+  "วงจรชีวิตผีเสื้อ": ["Butterfly Life Cycle", "蝴蝶的一生", "蝶の一生", "나비의 한살이"],
+  "สามสถานะของน้ำ": ["Three States of Water", "水的三态", "水の三態", "물의 세 가지 상태"],
+  "กิจวัตรประจำวัน": ["Daily Routine", "日常生活", "毎日の習慣", "일상 생활"],
+  "อาหาร": ["Food", "食物", "食べ物", "음식"],
+  "ธรรมชาติ": ["Nature", "自然", "自然", "자연"],
+  "ปริศนา": ["Puzzles", "谜题", "なぞなぞ", "퍼즐"],
+  "อวกาศ": ["Space", "太空", "宇宙", "우주"],
+  "โลก": ["Earth", "地球", "地球", "지구"],
+  "พืช": ["Plants", "植物", "植物", "식물"],
+  "แสงสี": ["Light & Color", "光与色彩", "光と色", "빛과 색"],
+  "วิทยาศาสตร์": ["Science", "科学", "科学", "과학"],
+  "สัตว์ต่างๆ": ["Animals", "动物", "動物", "동물"],
+  "โลกของเราเป็นดาวเคราะห์ดวงที่ 3 นับจากดวงอาทิตย์ และใช้เวลาประมาณ 365 วันโคจรรอบดวงอาทิตย์ 1 รอบ": ["Earth is the 3rd planet from the Sun and takes about 365 days to orbit it once.", "地球是离太阳第三近的行星，绕太阳一圈约需365天。", "地球は太陽から3番目の惑星で、太陽の周りを約365日で1周します。", "지구는 태양에서 세 번째 행성이며 태양 주위를 약 365일에 한 바퀴 돕니다."],
+  "น้ำในทะเลระเหยขึ้นไปเป็นเมฆ ตกลงมาเป็นฝน แล้วไหลกลับสู่ทะเล วนแบบนี้ต่อเนื่องไม่มีวันหมด": ["Seawater evaporates into clouds, falls as rain, and flows back to the sea. This cycle repeats endlessly.", "海水蒸发成云，变成雨落下，再流回大海，如此循环不止。", "海の水は蒸発して雲になり、雨となって降り、また海へ戻ります。この循環は繰り返されます。", "바닷물은 증발해 구름이 되고 비가 되어 내린 뒤 다시 바다로 흐릅니다. 이 순환은 끝없이 반복됩니다."],
+  "รากดูดน้ำและแร่ธาตุจากดิน ลำต้นส่งน้ำขึ้นไปเลี้ยงใบและดอก ส่วนใบทำแสงแดดเป็นอาหารได้เอง": ["Roots absorb water and minerals from the soil. The stem carries water to leaves and flowers, and leaves make food from sunlight.", "根从土壤吸收水分和矿物质，茎把水送到叶和花，叶子利用阳光制造养分。", "根は土から水と養分を吸い、茎は水を葉や花へ運びます。葉は日光を使って栄養を作ります。", "뿌리는 흙에서 물과 양분을 흡수하고, 줄기는 물을 잎과 꽃으로 보냅니다. 잎은 햇빛으로 양분을 만듭니다."],
+  "สีรุ้งเกิดเมื่อแสงแดดผ่านหยดน้ำในอากาศแล้วแยกออกเป็น 7 สี คือ แดง ส้ม เหลือง เขียว ฟ้า น้ำเงิน ม่วง": ["A rainbow forms when sunlight passes through water droplets and splits into 7 colors: red, orange, yellow, green, light blue, blue, and violet.", "阳光穿过空气中的水滴时分解成7种颜色，形成彩虹：红、橙、黄、绿、浅蓝、蓝、紫。", "太陽光が空気中の水滴を通って7色に分かれると虹ができます。赤・橙・黄・緑・水色・青・紫です。", "햇빛이 공기 중 물방울을 통과하며 7가지 색으로 나뉘면 무지개가 생깁니다. 빨강, 주황, 노랑, 초록, 하늘색, 파랑, 보라입니다."],
+  "ผีเสื้อเริ่มจากไข่ ฟักออกมาเป็นหนอนกินใบไม้จนโต แล้วเข้าดักแด้ ก่อนกลายเป็นผีเสื้อเต็มวัยและออกวางไข่ต่อ วนแบบนี้เรื่อยไป": ["A butterfly starts as an egg, hatches into a caterpillar that eats leaves, becomes a chrysalis, and then emerges as an adult butterfly that lays eggs again.", "蝴蝶从卵开始，孵化成吃叶子的毛毛虫，再变成蛹，最后羽化成成虫并继续产卵，循环往复。", "蝶は卵から孵って幼虫になり、葉を食べて育ち、さなぎを経て成虫になります。成虫はまた卵を産み、繰り返します。", "나비는 알에서 깨어나 잎을 먹는 애벌레가 되고, 번데기를 거쳐 어른 나비가 되어 다시 알을 낳습니다."],
+  "น้ำมี 3 สถานะ คือ ของแข็ง (น้ำแข็ง) ของเหลว (น้ำ) และแก๊ส (ไอน้ำ) อุ่นขึ้นน้ำจะหลอมเหลวและระเหยเป็นไอ เย็นลงไอน้ำจะกลั่นตัวและแข็งตัวเป็นน้ำแข็งได้": ["Water has 3 states: solid (ice), liquid (water), and gas (steam). When heated it melts and evaporates; when cooled steam condenses and can freeze into ice.", "水有三种状态：固态（冰）、液态（水）和气态（水蒸气）。加热会融化蒸发，冷却会凝结并可能结成冰。", "水には固体（氷）、液体（水）、気体（水蒸気）の3つの状態があります。温めると溶けて蒸発し、冷えると凝結して氷になります。", "물은 고체(얼음), 액체(물), 기체(수증기) 세 가지 상태가 있습니다. 따뜻해지면 녹고 증발하며, 차가워지면 응결해 얼음이 될 수 있습니다."],
+  "ตื่นนอนแต่เช้า แปรงฟัน รับประทานอาหารเช้า ไปเรียน อ่านหนังสือ และนอนให้ตรงเวลา ช่วยให้ร่างกายสดชื่นและมีสมาธิดี": ["Wake up early, brush your teeth, eat breakfast, go to class, read books, and sleep on time. This keeps your body fresh and your mind focused.", "早起、刷牙、吃早餐、去上课、读书并按时睡觉，能让身体清爽、注意力更好。", "早起きして歯を磨き、朝ごはんを食べて学校へ行き、本を読み、時間通りに寝ると、体がすっきりして集中力も上がります。", "일찍 일어나 양치하고 아침을 먹고 학교에 가고 책을 읽으며 제시간에 자면 몸이 상쾌하고 집중력이 좋아집니다."],
+  "อาหารหลัก 5 หมู่ช่วยให้ร่างกายแข็งแรง ควรกินผักผลไม้ เลือกอาหารที่สะอาด และดื่มน้ำสะอาดให้เพียงพอ": ["The 5 food groups keep your body strong. Eat vegetables and fruit, choose clean food, and drink enough clean water.", "五大类食物让身体更强壮。要多吃蔬菜水果，选择干净的食物，并喝足够的水。", "5大栄養素は体を元気にします。野菜や果物を食べ、清潔な食べ物を選び、水を十分に飲みましょう。", "5대 영양소는 몸을 튼튼하게 합니다. 채소와 과일을 먹고 깨끗한 음식을 고르며 물을 충분히 마시세요."],
+  "ธรรมชาติรอบตัวเรามีภูเขา ป่าไม้ แม่น้ำ และอากาศบริสุทธิ์ ช่วยให้โลกน่าอยู่ และเราควรร่วมกันดูแลรักษา": ["Nature around us has mountains, forests, rivers, and fresh air that make the world a lovely place. We should protect it together.", "我们身边的自然有高山、森林、河流和清新空气，让世界更美好，我们应该一起保护它。", "身の回りの自然には山、森、川、きれいな空気があり、世界を心地よくしてくれます。みんなで大切に守りましょう。", "우리 주변의 자연에는 산, 숲, 강, 맑은 공기가 있어 세상을 살기 좋게 합니다. 함께 지켜 주세요."],
+  "เกมปริศนาช่วยฝึกการสังเกต การคิดอย่างมีเหตุผล และความอดทน ลองมองหารูปแบบที่ซ่อนอยู่แล้วค่อย ๆ แก้ทีละขั้น": ["Puzzles train observation, logical thinking, and patience. Look for hidden patterns and solve them step by step.", "谜题能锻炼观察力、逻辑思维和耐心。试着寻找隐藏的规律，一步一步解决。", "パズルは観察力、論理的思考、忍耐力を育てます。隠れた規則を見つけて少しずつ解いてみましょう。", "퍼즐은 관찰력, 논리적 사고, 인내심을 길러 줍니다. 숨은 규칙을 찾아 차근차근 풀어 보세요."],
+  "สัตว์มีหลายชนิด ทั้งสัตว์เลี้ยงลูกด้วยนม นก ปลา และแมลง แต่ละชนิดมีที่อยู่และอาหารต่างกัน เราควรดูแลสัตว์อย่างเมตตา": ["There are many kinds of animals: mammals, birds, fish, and insects. Each has different homes and food. We should treat animals kindly.", "动物有很多种，包括哺乳动物、鸟、鱼和昆虫。它们的生活环境和食物各不相同，我们应该善待动物。", "動物には哺乳類、鳥、魚、昆虫などさまざまな種類があり、住む場所や食べ物も違います。動物にやさしくしましょう。", "동물에는 포유류, 새, 물고기, 곤충 등 여러 종류가 있으며 사는 곳과 먹이가 다릅니다. 동물을 다정하게 대하세요."],
+  "ยังไม่มีงานกลุ่ม": ["No group tasks yet", "还没有小组作业", "グループ課題はまだありません", "아직 모둠 과제가 없어요"],
+};
+
+Object.assign(I18N_WORDS, {
+  "เพศ": ["Gender", "性别", "性別", "성별"],
+  "ผู้ชาย": ["Male", "男", "男性", "남성"],
+  "ผู้หญิง": ["Female", "女", "女性", "여성"],
+  "กรุณาเลือกเพศ": ["Please select a gender", "请选择性别", "性別を選んでください", "성별을 선택해 주세요"],
+  "กรุณาเลือกเพศก่อนเข้าสู่ระบบ": ["Please select a gender before logging in", "登录前请选择性别", "ログイン前に性別を選んでください", "로그인 전에 성별을 선택해 주세요"],
+  "กรุณาเลือกเพศก่อนสมัครสมาชิก": ["Please select a gender before signing up", "注册前请选择性别", "新規登録前に性別を選んでください", "회원가입 전에 성별을 선택해 주세요"],
+  "แสดง": ["Show", "显示", "表示", "표시"],
+  "ซ่อน": ["Hide", "隐藏", "非表示", "숨기기"],
+  "แสดงหรือซ่อนรหัสผ่าน": ["Show or hide password", "显示或隐藏密码", "パスワードの表示/非表示", "비밀번호 표시 또는 숨기기"],
+  "หรือเลือกรูปจากแกลเลอรี": ["Or choose a picture from your gallery", "或从相册选择图片", "またはギャラリーから写真を選ぶ", "또는 갤러리에서 사진 선택"],
+  "กำลังใช้รูปจากแกลเลอรี": ["Using a picture from gallery", "正在使用相册图片", "ギャラリーの写真を使用中", "갤러리 사진 사용 중"],
+  "ใช้รูปจากแกลเลอรีแล้ว กดบันทึกข้อมูลเพื่อบันทึก": ["Picture selected. Press Save to keep it.", "已选择图片，按保存即可。", "写真を選択しました。保存を押してください。", "사진을 선택했어요. 저장을 누르세요."],
+  "กรุณาเลือกไฟล์รูปภาพ": ["Please choose an image file", "请选择图片文件", "画像ファイルを選んでください", "이미지 파일을 선택해 주세요"],
+  "ไฟล์รูปต้องมีขนาดไม่เกิน 10 MB": ["Image file must be 10 MB or smaller", "图片文件不能超过10 MB", "画像ファイルは10MB以下にしてください", "이미지 파일은 10MB 이하여야 합니다"],
+  "ไม่สามารถใช้รูปนี้ได้": ["This picture cannot be used", "无法使用这张图片", "この画像は使用できません", "이 사진을 사용할 수 없습니다"],
+  "รูปโปรไฟล์ไม่ถูกต้อง": ["Invalid profile picture", "个人头像无效", "プロフィール画像が無効です", "프로필 사진이 올바르지 않습니다"],
+  "รูปโปรไฟล์ใหญ่เกินไป": ["Profile picture is too large", "个人头像太大", "プロフィール画像が大きすぎます", "프로필 사진이 너무 큽니다"],
+  "แนะนำตัวต้องไม่เกิน 300 ตัวอักษร": ["Bio must be 300 characters or fewer", "个人介绍不能超过300个字符", "自己紹介は300文字以内にしてください", "소개는 300자 이하여야 합니다"],
+  "ชื่อโรงเรียนยาวเกินไป": ["School name is too long", "学校名称太长", "学校名が長すぎます", "학교 이름이 너무 깁니다"],
+  "ระดับชั้นยาวเกินไป": ["Grade is too long", "年级太长", "学年が長すぎます", "학년이 너무 깁니다"],
+  "อวาตาร์ยาวเกินไป": ["Avatar is too long", "头像太长", "アバターが長すぎます", "아바타가 너무 깁니다"],
+  "รหัสต้องเป็นตัวเลข 6 หลัก": ["Code must be 6 digits", "验证码必须是6位数字", "コードは6桁の数字にしてください", "코드는 6자리 숫자여야 합니다"],
+  "รหัสผ่านยาวเกินไป": ["Password is too long", "密码太长", "パスワードが長すぎます", "비밀번호가 너무 깁니다"],
+  "ถ้ามีอีเมลนี้ในระบบ ระบบได้สร้างรหัสสำหรับตั้งรหัสผ่านใหม่แล้ว": ["If this email exists, a reset code has been created", "如果该邮箱存在，系统已生成重置验证码", "このメールが登録されている場合、再設定コードを作成しました", "이 이메일이 등록되어 있다면 재설정 코드가 생성되었습니다"],
+  "งานที่ยังเหลือ": ["Remaining tasks", "剩余工作", "残っている作業", "남은 작업"],
+});
+
+const I18N_EXTRA_WORDS = {
+  "Games": ["Jeux", "Juegos", "Spiele", "Trò chơi", "Game", "Игры"],
+  "Choose a game to play": ["Choisis un jeu", "Elige un juego", "Wähle ein Spiel", "Chọn một trò chơi", "Pilih permainan", "Выберите игру"],
+  "Calendar & Homework": ["Calendrier et devoirs", "Calendario y tareas", "Kalender & Hausaufgaben", "Lịch và bài tập", "Kalender & PR", "Календарь и домашние задания"],
+  "Study Room": ["Salle d'étude", "Sala de estudio", "Lernraum", "Phòng học", "Ruang belajar", "Учебная комната"],
+  "Encouragement Notes": ["Notes d'encouragement", "Notas de ánimo", "Mutmach-Notizen", "Ghi chú khích lệ", "Catatan penyemangat", "Заметки-мотивации"],
+  "Group Work": ["Travail de groupe", "Trabajo en grupo", "Gruppenarbeit", "Bài tập nhóm", "Kerja kelompok", "Групповая работа"],
+  "Jigsaw Game": ["Puzzle", "Rompecabezas", "Puzzle-Spiel", "Trò chơi ghép hình", "Permainan puzzle", "Пазл"],
+  "Log In": ["Connexion", "Iniciar sesión", "Anmelden", "Đăng nhập", "Masuk", "Войти"],
+  "Profile": ["Profil", "Perfil", "Profil", "Hồ sơ", "Profil", "Профиль"],
+  "Enter Site": ["Entrer sur le site", "Entrar al sitio", "Zur Website", "Vào trang web", "Masuk ke situs", "Перейти на сайт"],
+  "Account": ["Compte", "Cuenta", "Konto", "Tài khoản", "Akun", "Аккаунт"],
+  "Please sign up or log in before using the website": ["Veuillez vous inscrire ou vous connecter avant d'utiliser le site", "Regístrate o inicia sesión antes de usar el sitio", "Bitte registriere dich oder melde dich an, bevor du die Website nutzt", "Vui lòng đăng ký hoặc đăng nhập trước khi dùng trang web", "Silakan daftar atau masuk sebelum menggunakan situs", "Пожалуйста, зарегистрируйтесь или войдите перед использованием сайта"],
+  "Sign Up": ["S'inscrire", "Registrarse", "Registrieren", "Đăng ký", "Daftar", "Регистрация"],
+  "Forgot Password": ["Mot de passe oublié", "Olvidé mi contraseña", "Passwort vergessen", "Quên mật khẩu", "Lupa kata sandi", "Забыли пароль"],
+  "Email": ["E-mail", "Correo electrónico", "E-Mail", "Email", "Email", "Эл. почта"],
+  "Password": ["Mot de passe", "Contraseña", "Passwort", "Mật khẩu", "Kata sandi", "Пароль"],
+  "Display Name": ["Nom affiché", "Nombre visible", "Anzeigename", "Tên hiển thị", "Nama tampilan", "Отображаемое имя"],
+  "Password (at least 8 characters)": ["Mot de passe (8 caractères minimum)", "Contraseña (mínimo 8 caracteres)", "Passwort (mindestens 8 Zeichen)", "Mật khẩu (ít nhất 8 ký tự)", "Kata sandi (minimal 8 karakter)", "Пароль (не менее 8 символов)"],
+  "Confirm Password": ["Confirmer le mot de passe", "Confirmar contraseña", "Passwort bestätigen", "Xác nhận mật khẩu", "Konfirmasi kata sandi", "Подтвердите пароль"],
+  "Registered Email": ["E-mail enregistré", "Correo registrado", "Registrierte E-Mail", "Email đã đăng ký", "Email terdaftar", "Зарегистрированная почта"],
+  "Request Reset Code": ["Demander un code", "Solicitar código", "Code anfordern", "Yêu cầu mã đặt lại", "Minta kode atur ulang", "Запросить код сброса"],
+  "6-digit Code": ["Code à 6 chiffres", "Código de 6 dígitos", "6-stelliger Code", "Mã 6 chữ số", "Kode 6 digit", "6-значный код"],
+  "New Password (at least 8 characters)": ["Nouveau mot de passe (8 caractères minimum)", "Nueva contraseña (mínimo 8 caracteres)", "Neues Passwort (mindestens 8 Zeichen)", "Mật khẩu mới (ít nhất 8 ký tự)", "Kata sandi baru (minimal 8 karakter)", "Новый пароль (не менее 8 символов)"],
+  "Confirm New Password": ["Confirmer le nouveau mot de passe", "Confirmar nueva contraseña", "Neues Passwort bestätigen", "Xác nhận mật khẩu mới", "Konfirmasi kata sandi baru", "Подтвердите новый пароль"],
+  "Set New Password": ["Définir un nouveau mot de passe", "Establecer nueva contraseña", "Neues Passwort festlegen", "Đặt mật khẩu mới", "Atur kata sandi baru", "Задать новый пароль"],
+  "My Profile": ["Mon profil", "Mi perfil", "Mein Profil", "Hồ sơ của tôi", "Profil saya", "Мой профиль"],
+  "Loading...": ["Chargement...", "Cargando...", "Wird geladen...", "Đang tải...", "Memuat...", "Загрузка..."],
+  "School": ["École", "Escuela", "Schule", "Trường", "Sekolah", "Школа"],
+  "Grade": ["Classe", "Grado", "Klasse", "Khối lớp", "Kelas", "Класс"],
+  "Edit Profile": ["Modifier le profil", "Editar perfil", "Profil bearbeiten", "Sửa hồ sơ", "Edit profil", "Редактировать профиль"],
+  "Avatar (Emoji)": ["Avatar (emoji)", "Avatar (emoji)", "Avatar (Emoji)", "Ảnh đại diện (emoji)", "Avatar (emoji)", "Аватар (эмодзи)"],
+  "Short Bio": ["Présentation courte", "Biografía corta", "Kurze Beschreibung", "Giới thiệu ngắn", "Bio singkat", "Кратко о себе"],
+  "Write a short introduction about yourself": ["Écris une courte présentation de toi", "Escribe una breve presentación sobre ti", "Schreibe eine kurze Vorstellung über dich", "Hãy viết vài dòng giới thiệu về bạn", "Tulis perkenalan singkat tentang dirimu", "Напишите коротко о себе"],
+  "Save Changes": ["Enregistrer", "Guardar cambios", "Speichern", "Lưu thay đổi", "Simpan perubahan", "Сохранить"],
+  "Change Password": ["Changer le mot de passe", "Cambiar contraseña", "Passwort ändern", "Đổi mật khẩu", "Ubah kata sandi", "Изменить пароль"],
+  "Current Password": ["Mot de passe actuel", "Contraseña actual", "Aktuelles Passwort", "Mật khẩu hiện tại", "Kata sandi saat ini", "Текущий пароль"],
+  "Log Out": ["Se déconnecter", "Cerrar sesión", "Abmelden", "Đăng xuất", "Keluar", "Выйти"],
+  "Gender": ["Genre", "Género", "Geschlecht", "Giới tính", "Jenis kelamin", "Пол"],
+  "Male": ["Homme", "Hombre", "Männlich", "Nam", "Laki-laki", "Мужской"],
+  "Female": ["Femme", "Mujer", "Weiblich", "Nữ", "Perempuan", "Женский"],
+  "Please select a gender": ["Veuillez choisir un genre", "Selecciona un género", "Bitte wähle ein Geschlecht", "Vui lòng chọn giới tính", "Silakan pilih jenis kelamin", "Пожалуйста, выберите пол"],
+  "Please select a gender before logging in": ["Choisissez un genre avant de vous connecter", "Selecciona un género antes de iniciar sesión", "Wähle vor dem Anmelden ein Geschlecht", "Vui lòng chọn giới tính trước khi đăng nhập", "Pilih jenis kelamin sebelum masuk", "Выберите пол перед входом"],
+  "Please select a gender before signing up": ["Choisissez un genre avant de vous inscrire", "Selecciona un género antes de registrarte", "Wähle vor der Registrierung ein Geschlecht", "Vui lòng chọn giới tính trước khi đăng ký", "Pilih jenis kelamin sebelum mendaftar", "Выберите пол перед регистрацией"],
+  "Show": ["Afficher", "Mostrar", "Anzeigen", "Hiện", "Tampilkan", "Показать"],
+  "Hide": ["Masquer", "Ocultar", "Ausblenden", "Ẩn", "Sembunyikan", "Скрыть"],
+  "Show or hide password": ["Afficher ou masquer le mot de passe", "Mostrar u ocultar contraseña", "Passwort ein- oder ausblenden", "Hiện hoặc ẩn mật khẩu", "Tampilkan atau sembunyikan kata sandi", "Показать или скрыть пароль"],
+  "Or choose a picture from your gallery": ["Ou choisir une image dans la galerie", "O elige una imagen de tu galería", "Oder ein Bild aus der Galerie wählen", "Hoặc chọn ảnh từ thư viện", "Atau pilih gambar dari galeri", "Или выберите изображение из галереи"],
+  "Using a picture from gallery": ["Image de la galerie utilisée", "Usando una imagen de la galería", "Bild aus der Galerie wird verwendet", "Đang dùng ảnh từ thư viện", "Memakai gambar dari galeri", "Используется изображение из галереи"],
+  "Picture selected. Press Save to keep it.": ["Image choisie. Appuyez sur Enregistrer.", "Imagen seleccionada. Pulsa Guardar.", "Bild ausgewählt. Zum Speichern auf Speichern drücken.", "Đã chọn ảnh. Nhấn Lưu để giữ lại.", "Gambar dipilih. Tekan Simpan untuk menyimpan.", "Изображение выбрано. Нажмите «Сохранить»."],
+  "Please choose an image file": ["Veuillez choisir un fichier image", "Elige un archivo de imagen", "Bitte wähle eine Bilddatei", "Vui lòng chọn tệp ảnh", "Silakan pilih file gambar", "Выберите файл изображения"],
+  "This picture cannot be used": ["Cette image ne peut pas être utilisée", "No se puede usar esta imagen", "Dieses Bild kann nicht verwendet werden", "Không thể dùng ảnh này", "Gambar ini tidak dapat digunakan", "Это изображение нельзя использовать"],
+  "Invalid profile picture": ["Image de profil invalide", "Imagen de perfil no válida", "Ungültiges Profilbild", "Ảnh đại diện không hợp lệ", "Foto profil tidak valid", "Недопустимое изображение профиля"],
+  "Profile picture is too large": ["L'image de profil est trop grande", "La imagen de perfil es demasiado grande", "Das Profilbild ist zu groß", "Ảnh đại diện quá lớn", "Foto profil terlalu besar", "Изображение профиля слишком большое"],
+  "Homework": ["Devoirs", "Tareas", "Hausaufgaben", "Bài tập về nhà", "PR", "Домашнее задание"],
+  "Homework title": ["Titre du devoir", "Título de la tarea", "Titel der Hausaufgabe", "Tên bài tập", "Judul PR", "Название задания"],
+  "Due Date": ["Date limite", "Fecha de entrega", "Abgabedatum", "Hạn nộp", "Tenggat", "Срок сдачи"],
+  "Exam Date": ["Date d'examen", "Fecha de examen", "Prüfungsdatum", "Ngày thi", "Tanggal ujian", "Дата экзамена"],
+  "Add": ["Ajouter", "Añadir", "Hinzufügen", "Thêm", "Tambah", "Добавить"],
+  "Weekly Class Schedule": ["Emploi du temps hebdomadaire", "Horario semanal", "Wochenstundenplan", "Thời khóa biểu tuần", "Jadwal pelajaran mingguan", "Расписание на неделю"],
+  "Period / Time": ["Cours / heure", "Clase / hora", "Stunde / Zeit", "Tiết / giờ", "Jam / waktu", "Урок / время"],
+  "Lunch Break": ["Pause déjeuner", "Hora del almuerzo", "Mittagspause", "Nghỉ trưa", "Istirahat makan siang", "Обеденный перерыв"],
+  "Start Reading": ["Commencer la lecture", "Empezar a leer", "Lesen starten", "Bắt đầu đọc", "Mulai membaca", "Начать чтение"],
+  "Pause": ["Pause", "Pausa", "Pause", "Tạm dừng", "Jeda", "Пауза"],
+  "Save": ["Enregistrer", "Guardar", "Speichern", "Lưu", "Simpan", "Сохранить"],
+  "Diligence Bonfire (30 min/day)": ["Feu de la persévérance (30 min/jour)", "Fogata de la constancia (30 min/día)", "Fleißfeuer (30 Min./Tag)", "Lửa siêng năng (30 phút/ngày)", "Api semangat (30 menit/hari)", "Костёр усердия (30 мин/день)"],
+  "Weekly Reading Summary": ["Résumé de lecture hebdomadaire", "Resumen semanal de lectura", "Wöchentliche Lesezusammenfassung", "Tóm tắt đọc sách tuần", "Ringkasan membaca mingguan", "Итоги чтения за неделю"],
+  "Post Note": ["Publier la note", "Publicar nota", "Notiz anheften", "Đăng ghi chú", "Tempel catatan", "Оставить заметку"],
+  "Our Group Work": ["Notre travail de groupe", "Nuestro trabajo en grupo", "Unsere Gruppenarbeit", "Bài tập nhóm của chúng tôi", "Kerja kelompok kami", "Наша групповая работа"],
+  "Task Title": ["Titre de la tâche", "Título de la tarea", "Aufgabentitel", "Tên công việc", "Judul tugas", "Название задачи"],
+  "Subject": ["Matière", "Materia", "Fach", "Môn học", "Mata pelajaran", "Предмет"],
+  "Owner": ["Responsable", "Responsable", "Zuständig", "Người phụ trách", "Penanggung jawab", "Ответственный"],
+  "Task Details": ["Détails de la tâche", "Detalles de la tarea", "Aufgabendetails", "Chi tiết công việc", "Detail tugas", "Детали задачи"],
+  "Add Task": ["Ajouter une tâche", "Añadir tarea", "Aufgabe hinzufügen", "Thêm công việc", "Tambah tugas", "Добавить задачу"],
+  "Unassigned": ["Non attribué", "Sin asignar", "Nicht zugewiesen", "Chưa phân công", "Belum ditugaskan", "Не назначено"],
+  "Remaining tasks": ["Tâches restantes", "Tareas restantes", "Verbleibende Aufgaben", "Công việc còn lại", "Tugas tersisa", "Оставшиеся задачи"],
+  "Sub-steps": ["Sous-étapes", "Subpasos", "Unterschritte", "Các bước nhỏ", "Sub-langkah", "Подзадачи"],
+  "Add Step": ["Ajouter une étape", "Añadir paso", "Schritt hinzufügen", "Thêm bước", "Tambah langkah", "Добавить шаг"],
+  "Delete": ["Supprimer", "Eliminar", "Löschen", "Xóa", "Hapus", "Удалить"],
+  "Knowledge Jigsaw": ["Puzzle de connaissances", "Rompecabezas de conocimiento", "Wissenspuzzle", "Ghép hình kiến thức", "Puzzle pengetahuan", "Пазл знаний"],
+  "Start Game": ["Commencer", "Iniciar juego", "Spiel starten", "Bắt đầu chơi", "Mulai permainan", "Начать игру"],
+  "Shuffle Pieces": ["Mélanger les pièces", "Mezclar piezas", "Teile mischen", "Xáo trộn mảnh ghép", "Acak potongan", "Перемешать детали"],
+  "Play Again": ["Rejouer", "Jugar de nuevo", "Nochmal spielen", "Chơi lại", "Main lagi", "Играть снова"],
+  "Random New Picture": ["Nouvelle image aléatoire", "Nueva imagen aleatoria", "Neues Zufallsbild", "Ảnh mới ngẫu nhiên", "Gambar acak baru", "Случайная новая картинка"],
+  "Time Left": ["Temps restant", "Tiempo restante", "Verbleibende Zeit", "Thời gian còn lại", "Waktu tersisa", "Осталось времени"],
+  "Score (enter manually)": ["Score (à saisir)", "Puntuación (manual)", "Punkte (manuell)", "Điểm (tự nhập)", "Skor (isi manual)", "Очки (вручную)"],
+  "Correct Pieces": ["Pièces correctes", "Piezas correctas", "Richtige Teile", "Mảnh đúng", "Potongan benar", "Верные детали"],
+  "Moves Made": ["Coups joués", "Movimientos", "Züge", "Lượt đổi", "Langkah", "Ходы"],
+  "Category": ["Catégorie", "Categoría", "Kategorie", "Danh mục", "Kategori", "Категория"],
+  "Difficulty": ["Difficulté", "Dificultad", "Schwierigkeit", "Độ khó", "Kesulitan", "Сложность"],
+  "Recent Play History": ["Historique récent", "Historial reciente", "Letzter Verlauf", "Lịch sử gần đây", "Riwayat terbaru", "Недавняя история"],
+  "All": ["Tout", "Todo", "Alle", "Tất cả", "Semua", "Все"],
+  "Time": ["Temps", "Tiempo", "Zeit", "Thời gian", "Waktu", "Время"],
+  "Fact about": ["Info sur", "Dato sobre", "Fakt über", "Kiến thức về", "Fakta tentang", "Факт о"],
+  "No bio yet": ["Aucune présentation", "Sin biografía", "Noch keine Beschreibung", "Chưa có giới thiệu", "Belum ada bio", "Описание пока не заполнено"],
+  "Member since": ["Membre depuis", "Miembro desde", "Mitglied seit", "Thành viên từ", "Anggota sejak", "Участник с"],
+  "No notes yet": ["Aucune note", "Aún no hay notas", "Noch keine Notizen", "Chưa có ghi chú", "Belum ada catatan", "Заметок пока нет"],
+  "Passwords do not match": ["Les mots de passe ne correspondent pas", "Las contraseñas no coinciden", "Passwörter stimmen nicht überein", "Mật khẩu không khớp", "Kata sandi tidak cocok", "Пароли не совпадают"],
+  "New passwords do not match": ["Les nouveaux mots de passe ne correspondent pas", "Las nuevas contraseñas no coinciden", "Neue Passwörter stimmen nicht überein", "Mật khẩu mới không khớp", "Kata sandi baru tidak cocok", "Новые пароли не совпадают"],
+  "Profile saved successfully": ["Profil enregistré", "Perfil guardado", "Profil gespeichert", "Đã lưu hồ sơ", "Profil tersimpan", "Профиль сохранён"],
+  "Could not save profile": ["Impossible d'enregistrer le profil", "No se pudo guardar el perfil", "Profil konnte nicht gespeichert werden", "Không lưu được hồ sơ", "Gagal menyimpan profil", "Не удалось сохранить профиль"],
+  "Password changed successfully": ["Mot de passe modifié", "Contraseña cambiada", "Passwort geändert", "Đã đổi mật khẩu", "Kata sandi diubah", "Пароль изменён"],
+  "Could not change password": ["Impossible de modifier le mot de passe", "No se pudo cambiar la contraseña", "Passwort konnte nicht geändert werden", "Không đổi được mật khẩu", "Gagal mengubah kata sandi", "Не удалось изменить пароль"],
+  "Login failed": ["Échec de la connexion", "Error al iniciar sesión", "Anmeldung fehlgeschlagen", "Đăng nhập thất bại", "Gagal masuk", "Не удалось войти"],
+  "Sign up failed": ["Échec de l'inscription", "Error al registrarse", "Registrierung fehlgeschlagen", "Đăng ký thất bại", "Gagal mendaftar", "Не удалось зарегистрироваться"],
+  "Invalid email": ["E-mail invalide", "Correo no válido", "Ungültige E-Mail", "Email không hợp lệ", "Email tidak valid", "Неверная эл. почта"],
+  "This email is already registered": ["Cet e-mail est déjà enregistré", "Este correo ya está registrado", "Diese E-Mail ist bereits registriert", "Email này đã được đăng ký", "Email ini sudah terdaftar", "Эта почта уже зарегистрирована"],
+  "Incorrect email or password": ["E-mail ou mot de passe incorrect", "Correo o contraseña incorrectos", "E-Mail oder Passwort falsch", "Email hoặc mật khẩu không đúng", "Email atau kata sandi salah", "Неверная почта или пароль"],
+  "Please enter email and password": ["Veuillez saisir l'e-mail et le mot de passe", "Introduce correo y contraseña", "Bitte E-Mail und Passwort eingeben", "Vui lòng nhập email và mật khẩu", "Masukkan email dan kata sandi", "Введите почту и пароль"],
+  "Password must be at least 8 characters": ["Le mot de passe doit contenir au moins 8 caractères", "La contraseña debe tener al menos 8 caracteres", "Das Passwort muss mindestens 8 Zeichen haben", "Mật khẩu phải có ít nhất 8 ký tự", "Kata sandi minimal 8 karakter", "Пароль должен быть не менее 8 символов"],
+  "Please log in first": ["Veuillez d'abord vous connecter", "Inicia sesión primero", "Bitte zuerst anmelden", "Vui lòng đăng nhập trước", "Silakan masuk terlebih dahulu", "Сначала войдите"],
+  "Solar System": ["Système solaire", "Sistema solar", "Sonnensystem", "Hệ Mặt Trời", "Tata surya", "Солнечная система"],
+  "Water Cycle": ["Cycle de l'eau", "Ciclo del agua", "Wasserkreislauf", "Vòng tuần hoàn nước", "Siklus air", "Круговорот воды"],
+  "Parts of a Flower": ["Parties d'une fleur", "Partes de una flor", "Teile einer Blume", "Các bộ phận của hoa", "Bagian bunga", "Части цветка"],
+  "Seven Rainbow Colors": ["Sept couleurs de l'arc-en-ciel", "Siete colores del arcoíris", "Sieben Regenbogenfarben", "Bảy màu cầu vồng", "Tujuh warna pelangi", "Семь цветов радуги"],
+  "Butterfly Life Cycle": ["Cycle de vie du papillon", "Ciclo de vida de la mariposa", "Lebenszyklus des Schmetterlings", "Vòng đời bướm", "Daur hidup kupu-kupu", "Жизненный цикл бабочки"],
+  "Three States of Water": ["Trois états de l'eau", "Tres estados del agua", "Drei Zustände von Wasser", "Ba trạng thái của nước", "Tiga wujud air", "Три состояния воды"],
+  "Daily Routine": ["Routine quotidienne", "Rutina diaria", "Tagesablauf", "Thói quen hằng ngày", "Rutinitas harian", "Распорядок дня"],
+  "Food": ["Nourriture", "Comida", "Essen", "Thức ăn", "Makanan", "Еда"],
+  "Nature": ["Nature", "Naturaleza", "Natur", "Thiên nhiên", "Alam", "Природа"],
+  "Puzzles": ["Énigmes", "Acertijos", "Rätsel", "Câu đố", "Teka-teki", "Загадки"],
+  "Space": ["Espace", "Espacio", "Weltraum", "Vũ trụ", "Antariksa", "Космос"],
+  "Earth": ["Terre", "Tierra", "Erde", "Trái Đất", "Bumi", "Земля"],
+  "Plants": ["Plantes", "Plantas", "Pflanzen", "Thực vật", "Tumbuhan", "Растения"],
+  "Light & Color": ["Lumière et couleur", "Luz y color", "Licht & Farbe", "Ánh sáng và màu sắc", "Cahaya & warna", "Свет и цвет"],
+  "Science": ["Science", "Ciencia", "Wissenschaft", "Khoa học", "Sains", "Наука"],
+  "Animals": ["Animaux", "Animales", "Tiere", "Động vật", "Hewan", "Животные"],
+  "No group tasks yet": ["Aucune tâche de groupe", "Aún no hay tareas de grupo", "Noch keine Gruppenaufgaben", "Chưa có bài tập nhóm", "Belum ada tugas kelompok", "Групповых задач пока нет"],
+};
+
+function i18nWord(key, lang) {
+  const entry = I18N_WORDS[key];
+  if (!entry) return key;
+  const extraIndex = I18N_EXTRA_INDEX[lang];
+  if (extraIndex !== undefined) {
+    const extra = I18N_EXTRA_WORDS[entry[0]];
+    return extra ? extra[extraIndex] : entry[0];
+  }
+  const index = I18N_INDEX[lang];
+  return index !== undefined ? entry[index] : entry[0];
+}
+
+function i18nDay(key, lang) {
+  const entry = I18N_DAYS[key];
+  if (!entry) return key;
+  const index = I18N_INDEX[lang];
+  return index !== undefined ? entry[index] : entry[0];
+}
+
+function i18nPick(en, zh, ja, ko, lang) {
+  const index = I18N_INDEX[lang];
+  if (index === undefined) return en;
+  return [en, zh, ja, ko][index];
+}
+
+function translateDurationText(text, lang) {
+  if (lang === "th") return text;
+  return text
+    .replace(/(\d+) ชั่วโมง/g, (_, n) =>
+      i18nPick(`${n} hour${n === "1" ? "" : "s"}`, `${n}小时`, `${n}時間`, `${n}시간`, lang)
+    )
+    .replace(/(\d+) นาที/g, (_, n) =>
+      i18nPick(`${n} min`, `${n}分钟`, `${n}分`, `${n}분`, lang)
+    )
+    .replace(/(\d+) วินาที/g, (_, n) =>
+      i18nPick(`${n} sec`, `${n}秒`, `${n}秒`, `${n}초`, lang)
+    );
+}
+
+function translateCore(core, lang) {
+  if (lang === "th") return core;
+  const normalized = core.replace(/\s+/g, " ").trim();
+  if (!normalized) return core;
+  const title = normalized.match(/^StudyMate · (.+)$/);
+  if (title) return "StudyMate · " + translateCore(title[1], lang);
+  if (I18N_WORDS[normalized]) return i18nWord(normalized, lang);
+  if (I18N_DAYS[normalized]) return i18nDay(normalized, lang);
+  let m;
+  if ((m = normalized.match(/^คาบ (\d+)$/))) {
+    return i18nPick(`Period ${m[1]}`, `第${m[1]}节`, `${m[1]}時間目`, `${m[1]}교시`, lang);
+  }
+  if ((m = normalized.match(/^(อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัส) คาบ (\d+)$/))) {
+    const day = i18nDay(m[1], lang);
+    return i18nPick(`${day} Period ${m[2]}`, `${day} 第${m[2]}节`, `${day} ${m[2]}時間目`, `${day} ${m[2]}교시`, lang);
+  }
+  if ((m = normalized.match(/^ชิ้นจิ๊กซอว์ที่ (\d+)$/))) {
+    return i18nPick(`Jigsaw piece ${m[1]}`, `拼图块 ${m[1]}`, `パズルピース ${m[1]}`, `퍼즐 조각 ${m[1]}`, lang);
+  }
+  if ((m = normalized.match(/^(ส่ง|สอบ)(เลยกำหนดแล้ว|วันนี้!|อีก (\d+) วัน!| (\d{4}-\d{2}-\d{2}))$/))) {
+    const kind = m[1] === "ส่ง"
+      ? i18nPick("Due", "提交", "提出", "제출", lang)
+      : i18nPick("Exam", "考试", "試験", "시험", lang);
+    const rest = m[2];
+    if (rest === "เลยกำหนดแล้ว") return kind + i18nPick(" overdue", " 已逾期", " 期限切れ", " 기한 지남", lang);
+    if (rest === "วันนี้!") return kind + i18nPick(" today!", " 今天!", " 今日!", " 오늘!", lang);
+    const days = rest.match(/^อีก (\d+) วัน!$/);
+    if (days) {
+      return i18nPick(`${kind} in ${days[1]} days!`, `${kind} ${days[1]}天后!`, `${kind} あと${days[1]}日!`, `${kind} ${days[1]}일 후!`, lang);
+    }
+    const date = rest.match(/^ (\d{4}-\d{2}-\d{2})$/);
+    if (date) return kind + " " + date[1];
+  }
+  if ((m = normalized.match(/^(\d+)\/(\d+) ชิ้น$/))) {
+    return i18nPick(`${m[1]}/${m[2]} pieces`, `${m[1]}/${m[2]} 块`, `${m[1]}/${m[2]} ピース`, `${m[1]}/${m[2]} 조각`, lang);
+  }
+  if ((m = normalized.match(/^(\d+) ครั้ง$/))) {
+    return i18nPick(`${m[1]} moves`, `${m[1]} 次`, `${m[1]} 回`, `${m[1]}회`, lang);
+  }
+  if ((m = normalized.match(/^คำใบ้ \(เหลือ (\d+)\)$/))) {
+    return i18nPick(`Hint (${m[1]} left)`, `提示（剩${m[1]}次）`, `ヒント（残り${m[1]}）`, `힌트 (${m[1]}회 남음)`, lang);
+  }
+  if ((m = normalized.match(/^คะแนน · (\d+)$/))) {
+    return i18nPick(`Score · ${m[1]}`, `得分 · ${m[1]}`, `スコア · ${m[1]}`, `점수 · ${m[1]}`, lang);
+  }
+  if ((m = normalized.match(/^สวัสดี (.+)$/))) {
+    return i18nPick(`Hi ${m[1]}`, `你好 ${m[1]}`, `こんにちは ${m[1]}`, `안녕하세요 ${m[1]}`, lang);
+  }
+  if ((m = normalized.match(/^เป็นสมาชิกเมื่อ (.+)$/))) {
+    return i18nPick(`Member since ${m[1]}`, `注册于 ${m[1]}`, `登録日 ${m[1]}`, `가입일 ${m[1]}`, lang);
+  }
+  if ((m = normalized.match(/^อ่านไป (.+)$/))) {
+    const duration = translateDurationText(m[1], lang);
+    return i18nPick(`Read for ${duration}`, `已阅读 ${duration}`, `読書 ${duration}`, `${duration} 읽음`, lang);
+  }
+  if ((m = normalized.match(/^บันทึกเมื่อ (.+)$/))) {
+    return i18nPick(`Saved at ${m[1]}`, `保存于 ${m[1]}`, `保存 ${m[1]}`, `저장 ${m[1]}`, lang);
+  }
+  if ((m = normalized.match(/^รวมทั้งสัปดาห์ (.+)$/))) {
+    return i18nPick(`Weekly total ${m[1]}`, `本周合计 ${m[1]}`, `今週合計 ${m[1]}`, `주간 합계 ${m[1]}`, lang);
+  }
+  if ((m = normalized.match(/^(\d+) วิ\.$/))) return translateDurationText(`${m[1]} วินาที`, lang);
+  if ((m = normalized.match(/^(\d+) น\.$/))) return translateDurationText(`${m[1]} นาที`, lang);
+  if ((m = normalized.match(/^วันนี้อ่านไปแล้ว (.+) ขาดอีก (.+) ไฟจึงจะขึ้น$/))) {
+    const a = translateDurationText(m[1], lang);
+    const b = translateDurationText(m[2], lang);
+    return i18nPick(
+      `Read today: ${a}. ${b} more to light the fire.`,
+      `今天已阅读 ${a}，还差 ${b} 就能点亮火苗。`,
+      `今日は ${a} 読みました。あと ${b} で火がつきます。`,
+      `오늘 ${a} 읽었어요. ${b} 더 읽으면 불이 켜져요.`,
+      lang
+    );
+  }
+  if ((m = normalized.match(/^วันนี้อ่านครบ 30 นาทีแล้ว ไฟโตขึ้นทีละนิด ระดับ (\d+) กระต่ายโตขึ้นตามจำนวนวัน$/))) {
+    return i18nPick(
+      `You read 30 minutes today! Fire level ${m[1]}. The fire grows little by little and the rabbit grows with each day.`,
+      `今天读满30分钟了！火苗等级 ${m[1]}。火苗一点点长大，小兔子也按天数慢慢长大。`,
+      `今日30分読めました！火のレベル ${m[1]}。火は少しずつ育ち、うさぎも日数に合わせて成長します。`,
+      `오늘 30분 읽었어요! 불 레벨 ${m[1]}. 불이 조금씩 커지고 토끼도 날마다 자라요.`,
+      lang
+    );
+  }
+  if ((m = normalized.match(/^วันนี้ยังไม่ครบ 30 นาที \(อ่านไปแล้ว (.+)\) แต่ไฟยังติดจากวันก่อน อ่านให้ครบ 30 นาทีวันนี้เพื่อไม่ให้ไฟดับนะ$/))) {
+    const a = translateDurationText(m[1], lang);
+    return i18nPick(
+      `Not yet 30 minutes today (read ${a}), but the fire is still lit from yesterday. Read 30 minutes today to keep it alive!`,
+      `今天还没读满30分钟（已读 ${a}），但火苗还亮着。今天读满30分钟别让火熄灭哦！`,
+      `今日はまだ30分未満（${a} 読書）ですが、昨日の火はまだついています。今日も30分読んで火を絶やさないように！`,
+      `오늘 아직 30분이 안 됐어요 (${a} 읽음). 그래도 어제 불이 아직 켜져 있어요. 오늘 30분 읽어 불을 유지하세요!`,
+      lang
+    );
+  }
+  if ((m = normalized.match(/^อ่านต่อเนื่องกัน (\d+) วัน \(วันละ 30 นาที\) · ถ้าขาดอ่านหนึ่งวัน ไฟดับและกระต่ายจะเริ่มใหม่หมด$/))) {
+    return i18nPick(
+      `Read ${m[1]} days in a row (30 min/day) · Skip one day and the fire goes out and the rabbit starts over`,
+      `连续阅读 ${m[1]} 天（每天30分钟）· 缺读一天火会熄灭，小兔子也会重新开始`,
+      `${m[1]}日連続で読書（1日30分）· 1日休むと火が消えてうさぎも最初から`,
+      `${m[1]}일 연속 독서 (하루 30분) · 하루 빠지면 불이 꺼지고 토끼도 처음부터 시작해요`,
+      lang
+    );
+  }
+  if ((m = normalized.match(/^งานที่ยังเหลือ (.+) ขั้นตอน: (.+)$/))) {
+    return i18nPick(
+      `${m[1]} steps remaining: ${m[2]}`,
+      `还剩 ${m[1]} 个步骤：${m[2]}`,
+      `残り ${m[1]} ステップ：${m[2]}`,
+      `남은 단계 ${m[1]}개: ${m[2]}`,
+      lang
+    );
+  }
+  if ((m = normalized.match(/^ความคืบหน้ารวมทั้งกลุ่ม (\d+)%$/))) {
+    return i18nPick(`Overall group progress ${m[1]}%`, `小组合计进度 ${m[1]}%`, `グループ全体の進捗 ${m[1]}%`, `모둠 전체 진행률 ${m[1]}%`, lang);
+  }
+  if ((m = normalized.match(/^ความรู้จากภาพ ([^:]+): (.+)$/))) {
+    const name = I18N_WORDS[m[1]] ? i18nWord(m[1], lang) : m[1];
+    const fact = I18N_WORDS[m[2]] ? i18nWord(m[2], lang) : m[2];
+    return i18nPick(`Fact about ${name}: ${fact}`, `小知识 · ${name}：${fact}`, `${name}の豆知識：${fact}`, `${name} 상식: ${fact}`, lang);
+  }
+  if ((m = normalized.match(/^ใช้เวลา (.+) · สลับ (\d+) ครั้ง · ใช้คำใบ้ (\d+) ครั้ง · ได้ (\d+) คะแนน$/))) {
+    return i18nPick(
+      `Time ${m[1]} · ${m[2]} moves · ${m[3]} hints · ${m[4]} points`,
+      `用时 ${m[1]} · 移动 ${m[2]} 次 · 提示 ${m[3]} 次 · 得分 ${m[4]}`,
+      `時間 ${m[1]} · ${m[2]} 回移動 · ヒント ${m[3]} 回 · ${m[4]} 点`,
+      `시간 ${m[1]} · ${m[2]}회 이동 · 힌트 ${m[3]}회 · ${m[4]}점`,
+      lang
+    );
+  }
+  if ((m = normalized.match(/^(.+) · (\d+)×(\d+) · (\d{2}:\d{2}) · สลับ (\d+) ครั้ง · (\d+) คะแนน · (.*)$/))) {
+    const name = I18N_WORDS[m[1]] ? i18nWord(m[1], lang) : m[1];
+    return i18nPick(
+      `${name} · ${m[2]}×${m[3]} · ${m[4]} · ${m[5]} moves · ${m[6]} points · ${m[7]}`,
+      `${name} · ${m[2]}×${m[3]} · ${m[4]} · 移动 ${m[5]} 次 · ${m[6]} 分 · ${m[7]}`,
+      `${name} · ${m[2]}×${m[3]} · ${m[4]} · ${m[5]} 回移動 · ${m[6]} 点 · ${m[7]}`,
+      `${name} · ${m[2]}×${m[3]} · ${m[4]} · ${m[5]}회 이동 · ${m[6]}점 · ${m[7]}`,
+      lang
+    );
+  }
+  if ((m = normalized.match(/^รหัสตั้งรหัสผ่านใหม่: (\d+) \(หมดอายุใน 15 นาที\) กรุณาจดรหัสไว้$/))) {
+    return i18nPick(
+      `Reset code: ${m[1]} (expires in 15 minutes). Please write it down.`,
+      `重置密码验证码：${m[1]}（15分钟内有效），请记下验证码。`,
+      `再設定コード：${m[1]}（15分で期限切れ）。メモしてください。`,
+      `재설정 코드: ${m[1]} (15분 후 만료). 꼭 적어 두세요.`,
+      lang
+    );
+  }
+  if ((m = normalized.match(/^สร้างรหัสตั้งรหัสผ่านใหม่แล้ว \(หมดอายุใน 15 นาที\)$/))) {
+    return i18nPick(
+      `Reset code created (expires in 15 minutes)`,
+      `已生成重置密码验证码（15分钟内有效）`,
+      `再設定コードを作成しました（15分で期限切れ）`,
+      `재설정 코드를 만들었습니다 (15분 후 만료)`,
+      lang
+    );
+  }
+  return normalized;
+}
+
+const i18nTextSources = new WeakMap();
+const i18nAttrSources = new WeakMap();
+const I18N_SKIP = ".lang-switch, script, style, svg, #stars, .dream-castle, .user-theme-bg, [data-no-i18n]";
+let currentLang = (() => {
+  try {
+    const saved = localStorage.getItem("studymate_lang");
+    return I18N_LANGS.some((item) => item.code === saved) ? saved : "th";
+  } catch {
+    return "th";
+  }
+})();
+
+function translateRawText(raw) {
+  if (!raw || !/[\u0E00-\u0E7F]/.test(raw)) return raw;
+  const parts = raw.match(/^(\s*)([\s\S]*?)(\s*)$/);
+  const lead = parts[1] || "";
+  const core = parts[2] || "";
+  const trail = parts[3] || "";
+  return lead + translateCore(core, currentLang) + trail;
+}
+
+function processI18nTextNode(node) {
+  const parent = node.parentElement;
+  if (!parent || parent.closest(I18N_SKIP)) return;
+  let source = i18nTextSources.get(node);
+  if (source === undefined) {
+    if (!/[\u0E00-\u0E7F]/.test(node.nodeValue || "")) return;
+    source = node.nodeValue;
+    i18nTextSources.set(node, source);
+  }
+  const next = translateRawText(source);
+  if (node.nodeValue !== next) node.nodeValue = next;
+}
+
+function processI18nAttributes(element) {
+  if (!(element instanceof Element) || element.closest(I18N_SKIP)) return;
+  for (const attr of ["placeholder", "title", "aria-label"]) {
+    if (!element.hasAttribute(attr)) continue;
+    let map = i18nAttrSources.get(element);
+    if (!map) {
+      map = new Map();
+      i18nAttrSources.set(element, map);
+    }
+    let source = map.get(attr);
+    if (source === undefined) {
+      source = element.getAttribute(attr) || "";
+      if (!/[\u0E00-\u0E7F]/.test(source)) continue;
+      map.set(attr, source);
+    }
+    const next = translateRawText(source);
+    if (element.getAttribute(attr) !== next) element.setAttribute(attr, next);
+  }
+}
+
+function processI18nTree(root) {
+  if (!root) return;
+  if (root.nodeType === Node.TEXT_NODE) {
+    processI18nTextNode(root);
+    return;
+  }
+  if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) return;
+  if (root.nodeType === Node.ELEMENT_NODE) processI18nAttributes(root);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode();
+  while (node) {
+    if (node.nodeType === Node.TEXT_NODE) processI18nTextNode(node);
+    else processI18nAttributes(node);
+    node = walker.nextNode();
+  }
+}
+
+function applyLanguage(code) {
+  currentLang = code;
+  const meta = I18N_LANGS.find((item) => item.code === code) || I18N_LANGS[0];
+  document.documentElement.lang = meta.htmlLang;
+  processI18nTree(document.documentElement);
+  const select = document.getElementById("language-select");
+  if (select && select.value !== code) select.value = code;
+}
+
+function setupLanguageSwitch() {
+  const nav = document.querySelector(".site-nav");
+  if (!nav) return;
+  const wrap = document.createElement("label");
+  wrap.className = "lang-switch";
+  wrap.setAttribute("data-no-i18n", "true");
+  const globe = document.createElement("span");
+  globe.className = "lang-globe";
+  globe.setAttribute("aria-hidden", "true");
+  globe.textContent = "🌐";
+  const select = document.createElement("select");
+  select.id = "language-select";
+  select.setAttribute("aria-label", "เลือกภาษา");
+  I18N_LANGS.forEach((item) => {
+    const option = document.createElement("option");
+    option.value = item.code;
+    option.textContent = item.label;
+    if (item.code === currentLang) option.selected = true;
+    select.appendChild(option);
+  });
+  select.addEventListener("change", () => {
+    try {
+      localStorage.setItem("studymate_lang", select.value);
+    } catch {
+      // เก็บค่าไม่ได้ก็ยังเปลี่ยนภาษาได้ชั่วคราว
+    }
+    applyLanguage(select.value);
+  });
+  wrap.append(globe, select);
+  nav.appendChild(wrap);
+}
+
+setupLanguageSwitch();
+if (currentLang !== "th") {
+  applyLanguage(currentLang);
+} else {
+  document.documentElement.lang = "th";
+}
+
+const i18nObserver = new MutationObserver((mutations) => {
+  for (const mutation of mutations) {
+    if (mutation.type === "childList") {
+      mutation.addedNodes.forEach((node) => {
+        if (node.nodeType === Node.TEXT_NODE) processI18nTextNode(node);
+        else if (node.nodeType === Node.ELEMENT_NODE) processI18nTree(node);
+      });
+    } else if (mutation.type === "characterData") {
+      processI18nTextNode(mutation.target);
+    } else if (mutation.type === "attributes") {
+      processI18nAttributes(mutation.target);
+    }
+  }
+});
+i18nObserver.observe(document.body, {
+  childList: true,
+  subtree: true,
+  characterData: true,
+  attributes: true,
+  attributeFilter: ["placeholder", "title", "aria-label"],
+});
