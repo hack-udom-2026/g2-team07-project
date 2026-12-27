@@ -3,6 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffd9e6">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="StudyMate">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <title>StudyMate · Mini Cafe</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,65 +38,231 @@
   </header>
 
   <main id="cafe-game" class="card content cafe-card">
-    <div class="calendar-heading">
-      <h2>Mini Cafe</h2>
-    </div>
-    <p class="cafe-subtitle">คาเฟ่น่ารัก ๆ ของเรา — รับออเดอร์ ชงเครื่องดื่ม ทำขนม ตกแต่งร้าน และจ้างพนักงาน</p>
-
-    <div class="cafe-stats">
-      <div class="cafe-stat">
-        <span>เงินในร้าน</span>
-        <strong id="cafe-coins">0</strong>
+    <section id="cafe-welcome" class="cafe-welcome">
+      <div class="cafe-mascot-wrap">
+        <div class="cafe-mascot" aria-hidden="true">☕</div>
+        <span class="cafe-mascot-spark spark-1" aria-hidden="true">✦</span>
+        <span class="cafe-mascot-spark spark-2" aria-hidden="true">✧</span>
       </div>
-      <div class="cafe-stat">
-        <span>ออเดอร์ที่เสิร์ฟ</span>
-        <strong id="cafe-served">0</strong>
+      <h2>Welcome to Mini Café</h2>
+      <p class="cafe-welcome-text">ยินดีต้อนรับสู่คาเฟ่ความฝันของคุณ! มาชงเครื่องดื่ม ทำขนม ตกแต่งร้าน และชวนเพื่อนมาเที่ยวกันเถอะ</p>
+      <div class="cafe-welcome-actions">
+        <button type="button" id="cafe-btn-start" class="cafe-welcome-btn cafe-welcome-primary">เริ่มเล่น</button>
+        <button type="button" id="cafe-btn-howto" class="cafe-welcome-btn">วิธีการเล่น</button>
+        <button type="button" id="cafe-btn-settings" class="cafe-welcome-btn">ตั้งค่าเกม</button>
+        <button type="button" id="cafe-btn-missions" class="cafe-welcome-btn">คู่มือสำหรับมือใหม่</button>
       </div>
-      <div class="cafe-stat">
-        <span>พนักงาน</span>
-        <strong id="cafe-staff-count">0</strong>
-      </div>
-    </div>
-
-    <section class="cafe-section cafe-order-section">
-      <div class="cafe-section-head">
-        <h3>ออเดอร์ลูกค้า</h3>
-        <button type="button" id="cafe-new-order" class="cafe-mini-btn">ออเดอร์ใหม่</button>
-      </div>
-      <div id="cafe-order" class="cafe-order"></div>
-      <div class="cafe-tray">
-        <div id="cafe-tray" class="cafe-tray-items"></div>
-        <button type="button" id="cafe-serve" class="cafe-serve-btn" disabled>เสิร์ฟออเดอร์</button>
-      </div>
-      <p id="cafe-message" class="cafe-message" role="status" aria-live="polite"></p>
+      <p class="cafe-welcome-note">มีปุ่ม ? ช่วยเหลือได้ตลอดเวลา และเล่นต่อจากข้อมูลเดิมได้อัตโนมัติ</p>
     </section>
 
-    <section class="cafe-section">
-      <h3>ชงเครื่องดื่มและขนม</h3>
-      <div id="cafe-stations" class="cafe-stations"></div>
-    </section>
+    <div id="cafe-play-area" class="cafe-play-area" hidden>
+      <div class="calendar-heading">
+        <span class="cafe-heading-avatar" id="cafe-heading-avatar" aria-hidden="true">☕</span>
+        <h2 id="cafe-heading">Mini Cafe</h2>
+      </div>
+      <p class="cafe-subtitle">คาเฟ่น่ารัก ๆ ของเรา — รับออเดอร์ ชงเครื่องดื่ม ทำขนม ตกแต่งร้าน และจ้างพนักงาน</p>
 
-    <section class="cafe-section">
-      <h3>ร้านของเรา</h3>
-      <div id="cafe-shop" class="cafe-shop"></div>
-    </section>
+      <div class="cafe-stats">
+        <div class="cafe-stat">
+          <span>เลเวล</span>
+          <strong id="cafe-level">1</strong>
+        </div>
+        <div class="cafe-stat">
+          <span>เงินในร้าน</span>
+          <strong id="cafe-coins">0</strong>
+        </div>
+        <div class="cafe-stat">
+          <span>ออเดอร์ที่เสิร์ฟ</span>
+          <strong id="cafe-served">0</strong>
+        </div>
+        <div class="cafe-stat">
+          <span>พนักงาน</span>
+          <strong id="cafe-staff-count">0</strong>
+        </div>
+      </div>
+      <div class="cafe-xp-wrap">
+        <div class="cafe-xp-label"><span>EXP</span><span id="cafe-xp-text">0 / 60 EXP</span></div>
+        <div class="cafe-xp-bar"><div id="cafe-xp-fill" class="cafe-xp-fill"></div></div>
+      </div>
 
-    <div class="cafe-two-col">
-      <section class="cafe-section">
-        <h3>สะสมเมนู</h3>
-        <div id="cafe-menu" class="cafe-menu"></div>
+      <div class="cafe-action-bar">
+        <button type="button" id="cafe-open-shop" class="cafe-action-btn">🛒 ร้านค้า</button>
+        <button type="button" id="cafe-open-friends" class="cafe-action-btn">👥 เพื่อน</button>
+        <button type="button" id="cafe-open-missions" class="cafe-action-btn">📋 ภารกิจ</button>
+        <button type="button" id="cafe-open-settings" class="cafe-action-btn">⚙️ ตั้งค่า</button>
+      </div>
+
+      <section class="cafe-section cafe-order-section">
+        <div class="cafe-section-head">
+          <h3>ออเดอร์ลูกค้า</h3>
+          <button type="button" id="cafe-new-order" class="cafe-mini-btn">ออเดอร์ใหม่</button>
+        </div>
+        <div id="cafe-order" class="cafe-order"></div>
+        <div class="cafe-tray">
+          <div id="cafe-tray" class="cafe-tray-items"></div>
+          <button type="button" id="cafe-serve" class="cafe-serve-btn" disabled>เสิร์ฟออเดอร์</button>
+        </div>
+        <p id="cafe-message" class="cafe-message" role="status" aria-live="polite"></p>
       </section>
+
       <section class="cafe-section">
-        <h3>ตกแต่งร้าน</h3>
-        <div id="cafe-decor-shop" class="cafe-decor-shop"></div>
+        <h3>ชงเครื่องดื่มและขนม</h3>
+        <div id="cafe-stations" class="cafe-stations"></div>
+      </section>
+
+      <section class="cafe-section">
+        <h3>ร้านของเรา</h3>
+        <div id="cafe-shop" class="cafe-shop"></div>
+      </section>
+
+      <div class="cafe-two-col">
+        <section class="cafe-section">
+          <h3>สะสมเมนู</h3>
+          <div id="cafe-menu" class="cafe-menu"></div>
+        </section>
+        <section class="cafe-section" id="cafe-decor-section">
+          <div class="cafe-section-head">
+            <h3>ตกแต่งร้าน</h3>
+            <button type="button" id="cafe-save-layout" class="cafe-mini-btn">บันทึกร้าน</button>
+          </div>
+          <div id="cafe-decor-shop" class="cafe-decor-shop"></div>
+        </section>
+      </div>
+
+      <section class="cafe-section">
+        <h3>จ้างพนักงาน</h3>
+        <div id="cafe-staff-shop" class="cafe-staff-shop"></div>
       </section>
     </div>
-
-    <section class="cafe-section">
-      <h3>จ้างพนักงาน</h3>
-      <div id="cafe-staff-shop" class="cafe-staff-shop"></div>
-    </section>
   </main>
+
+  <button type="button" id="cafe-help-btn" class="cafe-help-btn" aria-label="เปิดคู่มือการเล่น Mini Cafe">?</button>
+
+  <div id="cafe-guide-modal" class="cafe-modal" role="dialog" aria-modal="true" aria-labelledby="cafe-guide-title" hidden>
+    <div class="cafe-modal-panel cafe-guide-panel">
+      <div class="cafe-modal-head">
+        <div class="cafe-mascot cafe-mascot-small" aria-hidden="true">☕</div>
+        <h3 id="cafe-guide-title">How to Play – วิธีการเล่น Mini Café</h3>
+        <button type="button" class="cafe-modal-close" data-cafe-close="cafe-guide-modal" aria-label="ปิด">✕</button>
+      </div>
+      <div id="cafe-guide-tabs" class="cafe-guide-tabs" role="tablist"></div>
+      <div id="cafe-guide-content" class="cafe-guide-content"></div>
+      <div class="cafe-modal-actions">
+        <button type="button" class="cafe-primary-btn" data-cafe-close="cafe-guide-modal">เข้าใจแล้ว</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cafe-settings-modal" class="cafe-modal" role="dialog" aria-modal="true" aria-labelledby="cafe-settings-title" hidden>
+    <div class="cafe-modal-panel">
+      <div class="cafe-modal-head">
+        <h3 id="cafe-settings-title">ตั้งค่าเกมและร้านของฉัน</h3>
+        <button type="button" class="cafe-modal-close" data-cafe-close="cafe-settings-modal" aria-label="ปิด">✕</button>
+      </div>
+      <div class="cafe-settings-body">
+        <label class="cafe-field">
+          <span>ชื่อคาเฟ่</span>
+          <input type="text" id="cafe-name-input" maxlength="30" placeholder="ตั้งชื่อคาเฟ่ของคุณ">
+        </label>
+        <div class="cafe-choice-group">
+          <span class="cafe-choice-label">ธีมร้าน</span>
+          <div id="cafe-theme-options" class="cafe-choice-options"></div>
+        </div>
+        <div class="cafe-choice-group">
+          <span class="cafe-choice-label">สีร้าน</span>
+          <div id="cafe-color-options" class="cafe-choice-options"></div>
+        </div>
+        <div class="cafe-choice-group">
+          <span class="cafe-choice-label">รูปโปรไฟล์ร้าน</span>
+          <div id="cafe-avatar-options" class="cafe-choice-options"></div>
+        </div>
+        <div class="cafe-setting-row">
+          <span>เสียงประกอบเกม</span>
+          <button type="button" id="cafe-sound-toggle" class="cafe-toggle-btn" aria-pressed="true">🔊 เปิดเสียง</button>
+        </div>
+        <p id="cafe-settings-message" class="cafe-settings-message" role="status" aria-live="polite"></p>
+      </div>
+      <div class="cafe-modal-actions">
+        <button type="button" id="cafe-save-settings" class="cafe-primary-btn">บันทึกการตั้งค่า</button>
+        <button type="button" id="cafe-replay-tutorial" class="cafe-secondary-btn">ดูบทสอนอีกครั้ง</button>
+        <button type="button" class="cafe-secondary-btn" data-cafe-close="cafe-settings-modal">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cafe-missions-modal" class="cafe-modal" role="dialog" aria-modal="true" aria-labelledby="cafe-missions-title" hidden>
+    <div class="cafe-modal-panel">
+      <div class="cafe-modal-head">
+        <div class="cafe-mascot cafe-mascot-small" aria-hidden="true">☕</div>
+        <h3 id="cafe-missions-title">คู่มือสำหรับมือใหม่</h3>
+        <button type="button" class="cafe-modal-close" data-cafe-close="cafe-missions-modal" aria-label="ปิด">✕</button>
+      </div>
+      <p class="cafe-modal-lead">ทำภารกิจเริ่มต้นให้ครบเพื่อรับเหรียญและ EXP เพิ่มเลเวลร้านของคุณ</p>
+      <div id="cafe-missions-list" class="cafe-missions-list"></div>
+      <div class="cafe-modal-actions">
+        <button type="button" id="cafe-missions-open-guide" class="cafe-primary-btn">เปิดคู่มือการเล่น</button>
+        <button type="button" class="cafe-secondary-btn" data-cafe-close="cafe-missions-modal">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cafe-friends-modal" class="cafe-modal" role="dialog" aria-modal="true" aria-labelledby="cafe-friends-title" hidden>
+    <div class="cafe-modal-panel">
+      <div class="cafe-modal-head">
+        <h3 id="cafe-friends-title">เพื่อนใน Mini Café</h3>
+        <button type="button" class="cafe-modal-close" data-cafe-close="cafe-friends-modal" aria-label="ปิด">✕</button>
+      </div>
+      <form id="cafe-friend-search-form" class="cafe-friend-search">
+        <input type="text" id="cafe-friend-search-input" placeholder="ค้นหาชื่อที่แสดงหรือ Friend ID" autocomplete="off">
+        <button type="submit" class="cafe-primary-btn">ค้นหา</button>
+      </form>
+      <p id="cafe-friends-message" class="cafe-settings-message" role="status" aria-live="polite"></p>
+      <div id="cafe-friend-results" class="cafe-friends-section"></div>
+      <div id="cafe-friend-incoming" class="cafe-friends-section"></div>
+      <div id="cafe-friend-sent" class="cafe-friends-section"></div>
+      <div id="cafe-friend-list" class="cafe-friends-section"></div>
+      <div class="cafe-modal-actions">
+        <button type="button" class="cafe-secondary-btn" data-cafe-close="cafe-friends-modal">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cafe-visit-modal" class="cafe-modal" role="dialog" aria-modal="true" aria-labelledby="cafe-visit-title" hidden>
+    <div class="cafe-modal-panel">
+      <div class="cafe-modal-head">
+        <h3 id="cafe-visit-title">เยี่ยมชมคาเฟ่เพื่อน</h3>
+        <button type="button" class="cafe-modal-close" data-cafe-close="cafe-visit-modal" aria-label="ปิด">✕</button>
+      </div>
+      <div id="cafe-visit-content" class="cafe-visit-content"></div>
+      <p id="cafe-visit-message" class="cafe-settings-message" role="status" aria-live="polite"></p>
+      <div class="cafe-guestbook-form">
+        <textarea id="cafe-guestbook-input" rows="2" maxlength="200" placeholder="เขียนข้อความใน Guestbook ให้เพื่อนหน่อย"></textarea>
+        <div class="cafe-modal-actions">
+          <button type="button" id="cafe-visit-heart" class="cafe-secondary-btn">❤️ ส่งหัวใจ</button>
+          <button type="button" id="cafe-visit-send" class="cafe-primary-btn">ส่งข้อความ</button>
+          <button type="button" class="cafe-secondary-btn" data-cafe-close="cafe-visit-modal">ปิด</button>
+        </div>
+      </div>
+      <div id="cafe-visit-guestbook" class="cafe-visit-guestbook"></div>
+    </div>
+  </div>
+
+  <div id="cafe-tutorial-layer" class="cafe-tutorial-layer" hidden>
+    <div id="cafe-tutorial-highlight" class="cafe-tutorial-highlight"></div>
+    <div id="cafe-tutorial-arrow" class="cafe-tutorial-arrow"></div>
+    <div id="cafe-tutorial-card" class="cafe-tutorial-card">
+      <div class="cafe-mascot cafe-mascot-tutorial" aria-hidden="true">☕</div>
+      <div class="cafe-tutorial-body">
+        <span id="cafe-tutorial-progress" class="cafe-tutorial-progress"></span>
+        <h4 id="cafe-tutorial-title"></h4>
+        <p id="cafe-tutorial-text"></p>
+        <div class="cafe-tutorial-actions">
+          <button type="button" id="cafe-tutorial-next" class="cafe-primary-btn" hidden>เข้าใจแล้ว</button>
+          <button type="button" id="cafe-tutorial-skip" class="cafe-secondary-btn">Skip Tutorial</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script src="script.js"></script>
 </body>

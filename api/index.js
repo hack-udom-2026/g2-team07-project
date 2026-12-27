@@ -135,6 +135,42 @@ function ensureTables() {
           updated_at TEXT NOT NULL
         )
       `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS cafe_friends (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          requester_id INTEGER NOT NULL,
+          addressee_id INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'pending',
+          created_at TEXT NOT NULL,
+          UNIQUE(requester_id, addressee_id)
+        )
+      `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS cafe_guestbook (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          cafe_user_id INTEGER NOT NULL,
+          author_id INTEGER NOT NULL,
+          message TEXT NOT NULL DEFAULT '',
+          hearts INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL
+        )
+      `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS cafe_visits (
+          visitor_id INTEGER NOT NULL,
+          cafe_user_id INTEGER NOT NULL,
+          visited_at TEXT NOT NULL,
+          PRIMARY KEY (visitor_id, cafe_user_id)
+        )
+      `),
+      env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS garden_hearts (
+          owner_id INTEGER NOT NULL,
+          visitor_id INTEGER NOT NULL,
+          created_at TEXT NOT NULL,
+          PRIMARY KEY (owner_id, visitor_id)
+        )
+      `),
     ])
       .then(async (result) => {
         const columns = [
@@ -936,6 +972,196 @@ app.delete("/api/puzzle-results/:id", async (req, res) => {
 
 // ---------- mini cafe ----------
 
+async function areCafeFriends(a, b) {
+  const row = await env.DB.prepare(
+    `SELECT id FROM cafe_friends
+     WHERE status = 'accepted'
+       AND ((requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?))
+     LIMIT 1`
+  )
+    .bind(a, b, b, a)
+    .first();
+  return Boolean(row);
+}
+
+app.get("/api/cafe-friends", async (req, res) => {
+  await ensureTables();
+  const me = req.auth.user.id;
+  const { results } = await env.DB.prepare(
+    `SELECT f.id, f.requester_id, f.addressee_id, f.status,
+            u1.display_name AS requester_name, u2.display_name AS addressee_name
+     FROM cafe_friends f
+     JOIN users u1 ON u1.id = f.requester_id
+     JOIN users u2 ON u2.id = f.addressee_id
+     WHERE f.requester_id = ? OR f.addressee_id = ?
+     ORDER BY f.id DESC`
+  )
+    .bind(me, me)
+    .all();
+  const friends = [];
+  const incoming = [];
+  const sent = [];
+  for (const row of results) {
+    if (row.status === "accepted") {
+      const otherId = row.requester_id === me ? row.addressee_id : row.requester_id;
+      const name = row.requester_id === me ? row.addressee_name : row.requester_name;
+      friends.push({ id: otherId, display_name: name });
+    } else if (row.addressee_id === me) {
+      incoming.push({ id: row.requester_id, display_name: row.requester_name });
+    } else {
+      sent.push({ id: row.addressee_id, display_name: row.addressee_name });
+    }
+  }
+  res.json({ friends, incoming, sent });
+});
+
+app.get("/api/cafe-friends/search", async (req, res) => {
+  await ensureTables();
+  const me = req.auth.user.id;
+  const q = clean(req.query?.q);
+  if (!q) return res.json({ results: [] });
+  const like = "%" + q + "%";
+  const numericId = /^\d+$/.test(q) ? Number(q) : -1;
+  const { results } = await env.DB.prepare(
+    `SELECT id, display_name FROM users
+     WHERE id != ? AND (id = ? OR display_name LIKE ?)
+     ORDER BY id LIMIT 20`
+  )
+    .bind(me, numericId, like)
+    .all();
+  res.json({ results });
+});
+
+app.post("/api/cafe-friends/request", async (req, res) => {
+  await ensureTables();
+  const me = req.auth.user.id;
+  const friendId = Number(req.body?.friend_id);
+  if (!Number.isInteger(friendId) || friendId <= 0 || friendId === me) {
+    return res.status(400).json({ error: "Friend ID ไม่ถูกต้อง" });
+  }
+  const target = await env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(friendId).first();
+  if (!target) return res.status(404).json({ error: "ไม่พบผู้ใช้นี้" });
+  if (await areCafeFriends(me, friendId)) {
+    return res.json({ status: "accepted" });
+  }
+  const existing = await env.DB.prepare(
+    `SELECT * FROM cafe_friends
+     WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)
+     LIMIT 1`
+  )
+    .bind(me, friendId, friendId, me)
+    .first();
+  if (existing) {
+    if (existing.status === "pending" && existing.requester_id === friendId) {
+      await env.DB.prepare("UPDATE cafe_friends SET status = 'accepted' WHERE id = ?")
+        .bind(existing.id)
+        .run();
+      return res.json({ status: "accepted" });
+    }
+    return res.json({ status: existing.status });
+  }
+  await env.DB.prepare(
+    "INSERT INTO cafe_friends (requester_id, addressee_id, status, created_at) VALUES (?, ?, 'pending', ?)"
+  )
+    .bind(me, friendId, new Date().toISOString())
+    .run();
+  res.status(201).json({ status: "pending" });
+});
+
+app.post("/api/cafe-friends/accept", async (req, res) => {
+  await ensureTables();
+  const me = req.auth.user.id;
+  const friendId = Number(req.body?.friend_id);
+  if (!Number.isInteger(friendId) || friendId <= 0) {
+    return res.status(400).json({ error: "Friend ID ไม่ถูกต้อง" });
+  }
+  const result = await env.DB.prepare(
+    `UPDATE cafe_friends SET status = 'accepted'
+     WHERE requester_id = ? AND addressee_id = ? AND status = 'pending'`
+  )
+    .bind(friendId, me)
+    .run();
+  if (result.meta.changes === 0) {
+    return res.status(404).json({ error: "ไม่พบคำขอเป็นเพื่อน" });
+  }
+  res.json({ status: "accepted" });
+});
+
+app.get("/api/cafe-friends/:id/cafe", async (req, res) => {
+  await ensureTables();
+  const me = req.auth.user.id;
+  const friendId = Number(req.params.id);
+  if (!Number.isInteger(friendId) || friendId <= 0) {
+    return res.status(400).json({ error: "Friend ID ไม่ถูกต้อง" });
+  }
+  if (!(await areCafeFriends(me, friendId))) {
+    return res.status(403).json({ error: "ต้องเป็นเพื่อนกันก่อนจึงจะเยี่ยมชมร้านได้" });
+  }
+  const user = await env.DB.prepare("SELECT id, display_name FROM users WHERE id = ?")
+    .bind(friendId)
+    .first();
+  if (!user) return res.status(404).json({ error: "ไม่พบผู้ใช้นี้" });
+  const stateRow = await env.DB.prepare("SELECT state FROM cafe_states WHERE user_id = ?")
+    .bind(friendId)
+    .first();
+  let cafe = {};
+  try {
+    cafe = stateRow ? JSON.parse(stateRow.state) : {};
+  } catch {
+    cafe = {};
+  }
+  const { results: guestbook } = await env.DB.prepare(
+    `SELECT g.id, g.message, g.hearts, g.created_at, u.display_name AS author_name
+     FROM cafe_guestbook g JOIN users u ON u.id = g.author_id
+     WHERE g.cafe_user_id = ? ORDER BY g.id DESC LIMIT 20`
+  )
+    .bind(friendId)
+    .all();
+  res.json({
+    friend: {
+      id: user.id,
+      display_name: user.display_name,
+      cafeName: typeof cafe.cafeName === "string" && cafe.cafeName.trim() ? cafe.cafeName.trim() : "Mini Cafe",
+      cafeTheme: typeof cafe.cafeTheme === "string" ? cafe.cafeTheme : "cream",
+      cafeColor: typeof cafe.cafeColor === "string" ? cafe.cafeColor : "pink",
+      cafeAvatar: typeof cafe.cafeAvatar === "string" && cafe.cafeAvatar ? cafe.cafeAvatar : "☕",
+      decor: Array.isArray(cafe.decor) ? cafe.decor : [],
+      staff: Array.isArray(cafe.staff) ? cafe.staff : [],
+      level: Number(cafe.level) || 1,
+    },
+    guestbook,
+  });
+});
+
+app.post("/api/cafe-friends/:id/visit", async (req, res) => {
+  await ensureTables();
+  const me = req.auth.user.id;
+  const friendId = Number(req.params.id);
+  if (!Number.isInteger(friendId) || friendId <= 0) {
+    return res.status(400).json({ error: "Friend ID ไม่ถูกต้อง" });
+  }
+  if (!(await areCafeFriends(me, friendId))) {
+    return res.status(403).json({ error: "ต้องเป็นเพื่อนกันก่อนจึงจะเยี่ยมชมร้านได้" });
+  }
+  const message = clean(req.body?.message).slice(0, 200);
+  const heart = Boolean(req.body?.heart);
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO cafe_visits (visitor_id, cafe_user_id, visited_at) VALUES (?, ?, ?)
+     ON CONFLICT(visitor_id, cafe_user_id) DO UPDATE SET visited_at = excluded.visited_at`
+  )
+    .bind(me, friendId, now)
+    .run();
+  if (message || heart) {
+    await env.DB.prepare(
+      "INSERT INTO cafe_guestbook (cafe_user_id, author_id, message, hearts, created_at) VALUES (?, ?, ?, ?, ?)"
+    )
+      .bind(friendId, me, message || "ส่งหัวใจให้ร้าน ❤️", heart ? 1 : 0, now)
+      .run();
+  }
+  res.json({ ok: true });
+});
+
 app.get("/api/cafe-state", async (req, res) => {
   await ensureTables();
   const row = await env.DB.prepare("SELECT state FROM cafe_states WHERE user_id = ?")
@@ -967,6 +1193,155 @@ app.put("/api/cafe-state", async (req, res) => {
     .bind(req.auth.user.id, text, now)
     .run();
   res.json({ state });
+});
+
+function parseGardenStateRow(row) {
+  if (!row) return null;
+  try {
+    return JSON.parse(row.state);
+  } catch {
+    return null;
+  }
+}
+
+function gardenPublicSnapshot(ownerId, name, state, hearts) {
+  const safe = state && typeof state === "object" ? state : {};
+  const currentGarden = typeof safe.currentGarden === "string" ? safe.currentGarden : "pastel";
+  const tilesMap = safe.gardenTiles && typeof safe.gardenTiles === "object" ? safe.gardenTiles : {};
+  const currentTiles = tilesMap[currentGarden] && typeof tilesMap[currentGarden] === "object" ? tilesMap[currentGarden] : {};
+  return {
+    id: ownerId,
+    display_name: name,
+    gardenName: typeof safe.gardenName === "string" && safe.gardenName.trim() ? safe.gardenName.trim() : "สวนแห่งความฝัน",
+    level: Number(safe.level) || 1,
+    currentGarden,
+    unlockedGardens: Array.isArray(safe.unlockedGardens) ? safe.unlockedGardens : ["pastel"],
+    tiles: currentTiles,
+    placedDecor: Array.isArray(safe.placedDecor) ? safe.placedDecor : [],
+    hearts,
+  };
+}
+
+async function gardenHeartsCount(ownerId) {
+  const row = await env.DB.prepare("SELECT COUNT(*) AS total FROM garden_hearts WHERE owner_id = ?")
+    .bind(ownerId)
+    .first();
+  return Number(row?.total) || 0;
+}
+
+app.get("/api/garden-social/me", async (req, res) => {
+  await ensureTables();
+  const me = req.auth.user.id;
+  const row = await env.DB.prepare("SELECT state FROM garden_states WHERE user_id = ?").bind(me).first();
+  const state = parseGardenStateRow(row) || {};
+  const user = await env.DB.prepare("SELECT display_name FROM users WHERE id = ?").bind(me).first();
+  res.json(gardenPublicSnapshot(me, user?.display_name || "", state, await gardenHeartsCount(me)));
+});
+
+app.put("/api/garden-social/me", async (req, res) => {
+  await ensureTables();
+  const me = req.auth.user.id;
+  const gardenName = clean(req.body?.gardenName);
+  if (!gardenName || gardenName.length > 40) {
+    return res.status(400).json({ error: "ชื่อสวนต้องมี 1-40 ตัวอักษร" });
+  }
+  const row = await env.DB.prepare("SELECT state FROM garden_states WHERE user_id = ?").bind(me).first();
+  const state = parseGardenStateRow(row) || {};
+  state.gardenName = gardenName;
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO garden_states (user_id, state, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`
+  )
+    .bind(me, JSON.stringify(state), now)
+    .run();
+  const user = await env.DB.prepare("SELECT display_name FROM users WHERE id = ?").bind(me).first();
+  res.json(gardenPublicSnapshot(me, user?.display_name || "", state, await gardenHeartsCount(me)));
+});
+
+app.get("/api/garden-social/popular", async (req, res) => {
+  await ensureTables();
+  const me = req.auth.user.id;
+  const { results } = await env.DB.prepare(
+    `SELECT g.user_id, g.state, u.display_name,
+            (SELECT COUNT(*) FROM garden_hearts h WHERE h.owner_id = g.user_id) AS hearts
+     FROM garden_states g JOIN users u ON u.id = g.user_id
+     ORDER BY hearts DESC, g.user_id ASC LIMIT 12`
+  ).all();
+  const gardens = [];
+  for (const row of results) {
+    const state = parseGardenStateRow(row);
+    if (!state) continue;
+    const liked = await env.DB.prepare(
+      "SELECT 1 AS ok FROM garden_hearts WHERE owner_id = ? AND visitor_id = ?"
+    )
+      .bind(row.user_id, me)
+      .first();
+    gardens.push({
+      ...gardenPublicSnapshot(row.user_id, row.display_name, state, Number(row.hearts) || 0),
+      liked: Boolean(liked),
+    });
+  }
+  res.json({ gardens });
+});
+
+app.get("/api/garden-social/garden/:id", async (req, res) => {
+  await ensureTables();
+  const me = req.auth.user.id;
+  const ownerId = Number(req.params.id);
+  if (!Number.isInteger(ownerId) || ownerId <= 0) {
+    return res.status(400).json({ error: "Friend ID ไม่ถูกต้อง" });
+  }
+  const row = await env.DB.prepare("SELECT state FROM garden_states WHERE user_id = ?")
+    .bind(ownerId)
+    .first();
+  if (!row) return res.status(404).json({ error: "ยังไม่มีสวนนี้" });
+  const state = parseGardenStateRow(row);
+  if (!state) return res.status(404).json({ error: "ไม่พบข้อมูลสวน" });
+  const user = await env.DB.prepare("SELECT display_name FROM users WHERE id = ?")
+    .bind(ownerId)
+    .first();
+  const liked = await env.DB.prepare(
+    "SELECT 1 AS ok FROM garden_hearts WHERE owner_id = ? AND visitor_id = ?"
+  )
+    .bind(ownerId, me)
+    .first();
+  res.json({
+    ...gardenPublicSnapshot(ownerId, user?.display_name || "", state, await gardenHeartsCount(ownerId)),
+    liked: Boolean(liked),
+    is_self: ownerId === me,
+  });
+});
+
+app.post("/api/garden-social/heart/:id", async (req, res) => {
+  await ensureTables();
+  const me = req.auth.user.id;
+  const ownerId = Number(req.params.id);
+  if (!Number.isInteger(ownerId) || ownerId <= 0) {
+    return res.status(400).json({ error: "Friend ID ไม่ถูกต้อง" });
+  }
+  if (ownerId === me) return res.status(400).json({ error: "ไม่สามารถกดหัวใจสวนตัวเองได้" });
+  const owner = await env.DB.prepare("SELECT id FROM garden_states WHERE user_id = ?")
+    .bind(ownerId)
+    .first();
+  if (!owner) return res.status(404).json({ error: "ยังไม่มีสวนนี้" });
+  const existing = await env.DB.prepare(
+    "SELECT 1 AS ok FROM garden_hearts WHERE owner_id = ? AND visitor_id = ?"
+  )
+    .bind(ownerId, me)
+    .first();
+  if (existing) {
+    await env.DB.prepare("DELETE FROM garden_hearts WHERE owner_id = ? AND visitor_id = ?")
+      .bind(ownerId, me)
+      .run();
+  } else {
+    await env.DB.prepare(
+      "INSERT INTO garden_hearts (owner_id, visitor_id, created_at) VALUES (?, ?, ?)"
+    )
+      .bind(ownerId, me, new Date().toISOString())
+      .run();
+  }
+  res.json({ hearts: await gardenHeartsCount(ownerId), liked: !existing });
 });
 
 app.get("/api/garden-state", async (req, res) => {

@@ -110,3 +110,35 @@ CREATE TABLE IF NOT EXISTS block_puzzle_scores (
   high_score INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS cafe_friends (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  requester_id INTEGER NOT NULL,
+  addressee_id INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL,
+  UNIQUE(requester_id, addressee_id)
+);
+
+CREATE TABLE IF NOT EXISTS cafe_guestbook (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  cafe_user_id INTEGER NOT NULL,
+  author_id INTEGER NOT NULL,
+  message TEXT NOT NULL DEFAULT '',
+  hearts INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cafe_visits (
+  visitor_id INTEGER NOT NULL,
+  cafe_user_id INTEGER NOT NULL,
+  visited_at TEXT NOT NULL,
+  PRIMARY KEY (visitor_id, cafe_user_id)
+);
+
+CREATE TABLE IF NOT EXISTS garden_hearts (
+  owner_id INTEGER NOT NULL,
+  visitor_id INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (owner_id, visitor_id)
+);

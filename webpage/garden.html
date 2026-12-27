@@ -3,7 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>StudyMate · Dream My Garden</title>
+  <meta name="theme-color" content="#ffd9e6">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="StudyMate">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <title>StudyMate · Dreamy Garden</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -29,72 +37,201 @@
     </div>
   </header>
 
-  <main id="garden-game" class="card content garden-card">
+  <main id="garden-game" class="card content dg-card">
     <div class="calendar-heading">
-      <h2>Dream My Garden</h2>
+      <h2>Dreamy Garden – สวนแห่งความฝัน</h2>
     </div>
-    <p class="garden-subtitle">สวนแห่งความฝัน — ปลูกดอกไม้ รดน้ำ เก็บผีเสื้อและดาว ตกแต่งสวนด้วยน้ำพุและของน่ารัก ๆ</p>
+    <p class="dg-subtitle">ขุดดิน ปลูกดอกไม้และต้นไม้ รดน้ำ เก็บเกี่ยว ไปขาย สะสมเหรียญ ปลดล็อกสวนและของตกแต่งสุดน่ารัก</p>
 
-    <div class="garden-stats">
-      <div class="garden-stat">
-        <span>เลเวล</span>
-        <strong id="garden-level">1</strong>
-      </div>
-      <div class="garden-stat">
-        <span>ดาว</span>
-        <strong id="garden-stars">0</strong>
-      </div>
-      <div class="garden-stat">
-        <span>ผีเสื้อสะสม</span>
-        <strong id="garden-butterfly-count">0</strong>
-      </div>
-      <div class="garden-stat">
-        <span>สวนที่ปลดล็อก</span>
-        <strong id="garden-unlocked-count">1</strong>
-      </div>
+    <div class="dg-stats">
+      <div class="dg-stat"><span>เลเวล</span><strong id="dg-level">1</strong></div>
+      <div class="dg-stat"><span>เหรียญ</span><strong id="dg-coins">0</strong></div>
+      <div class="dg-stat"><span>พื้นที่สวน</span><strong id="dg-zone-info">โซน 1</strong></div>
+      <div class="dg-stat"><span>ผีเสื้อสะสม</span><strong id="dg-butterfly-count">0</strong></div>
     </div>
 
-    <div class="garden-xp-wrap">
-      <div class="garden-xp-label">
-        <span id="garden-garden-name">สวนพาสเทล</span>
-        <span id="garden-xp-text">0 / 60 XP</span>
-      </div>
-      <div class="garden-xp-bar"><div id="garden-xp-fill" class="garden-xp-fill"></div></div>
+    <div class="dg-xp-wrap">
+      <div class="dg-xp-label"><span id="dg-garden-name">สวนแห่งความฝัน</span><span id="dg-xp-text">0 / 60 EXP</span></div>
+      <div class="dg-xp-bar"><div id="dg-xp-fill" class="dg-xp-fill"></div></div>
     </div>
 
-    <p id="garden-message" class="garden-message" role="status" aria-live="polite"></p>
+    <div class="dg-action-bar">
+      <button type="button" id="dg-open-shop" class="dg-action-btn">🛒 ร้านค้า</button>
+      <button type="button" id="dg-open-decor" class="dg-action-btn">🪑 ของตกแต่ง</button>
+      <button type="button" id="dg-open-levels" class="dg-action-btn">⭐ ปลดล็อกตามเลเวล</button>
+      <button type="button" id="dg-open-friends" class="dg-action-btn">👥 เพื่อน</button>
+      <button type="button" id="dg-open-showcase" class="dg-action-btn">🏡 สวนของฉัน</button>
+      <button type="button" id="dg-open-guide" class="dg-action-btn">❓ วิธีเล่น</button>
+    </div>
 
-    <section class="garden-section">
-      <div id="garden-scene" class="garden-scene garden-theme-pastel">
-        <div class="garden-sun" aria-hidden="true">☀️</div>
-        <div id="garden-decor-layer" class="garden-decor-layer"></div>
-        <div id="garden-creatures" class="garden-creatures"></div>
-        <div id="garden-plots" class="garden-plots"></div>
+    <p id="dg-message" class="dg-message" role="status" aria-live="polite"></p>
+
+    <section class="dg-section dg-scene-section">
+      <div class="dg-toolbar">
+        <span class="dg-tool-chip">⛏️ จอบพร้อมขุดดิน</span>
+        <span class="dg-tool-chip" id="dg-selected-seed-chip">🌱 ยังไม่ได้เลือกเมล็ด</span>
+        <span class="dg-tool-chip" id="dg-selected-garden-chip">สวนพาสเทล</span>
       </div>
-      <p class="garden-tip">แตะแปลงเพื่อปลูก/Rดน้ำ/เก็บเกี่ยว • แตะผีเสื้อหรือดาวที่ลอยมาเพื่อเก็บสะสม</p>
+      <div id="dg-scene" class="dg-scene">
+        <div id="dg-grid" class="dg-grid" aria-label="แปลงสวน 8 คูณ 8"></div>
+      </div>
+      <div id="dg-decor-action-bar" class="dg-decor-action-bar" hidden>
+        <span id="dg-decor-action-name">ของตกแต่ง</span>
+        <button type="button" id="dg-move-decor" class="dg-primary-btn">ย้าย</button>
+        <button type="button" id="dg-remove-decor" class="dg-secondary-btn">เก็บเข้าคลัง</button>
+        <button type="button" id="dg-cancel-decor" class="dg-secondary-btn">ยกเลิก</button>
+      </div>
+      <p class="dg-tip">แตะช่องที่ยังไม่ได้ขุดเพื่อใช้จอบขุด • เลือกเมล็ดแล้วแตะช่องที่ขุดแล้วเพื่อปลูก • แตะต้นไม้เพื่อรดน้ำ/เก็บเกี่ยว • แตะของตกแต่งเพื่อย้ายหรือเก็บ</p>
+      <p id="dg-hint" class="dg-hint"></p>
     </section>
 
-    <section class="garden-section">
-      <h3>เลือกเมล็ดดอกไม้</h3>
-      <div id="garden-seeds" class="garden-seeds"></div>
-    </section>
-
-    <div class="garden-two-col">
-      <section class="garden-section">
-        <h3>สวนของฉัน</h3>
-        <div id="garden-list" class="garden-list"></div>
+    <div class="dg-two-col">
+      <section class="dg-section">
+        <h3>🌱 เมล็ดพันธุ์ของฉัน</h3>
+        <div id="dg-seed-pouch" class="dg-seed-pouch"></div>
       </section>
-      <section class="garden-section">
-        <h3>สะสมผีเสื้อ</h3>
-        <div id="garden-butterflies" class="garden-butterflies"></div>
+      <section class="dg-section">
+        <h3>🧺 ตะกร้าผลผลิต</h3>
+        <div id="dg-basket" class="dg-basket"></div>
+        <button type="button" id="dg-sell-all" class="dg-primary-btn dg-sell-all" hidden>ขายทั้งหมด</button>
       </section>
     </div>
 
-    <section class="garden-section">
-      <h3>ตกแต่งสวน</h3>
-      <div id="garden-decor-shop" class="garden-decor-shop"></div>
+    <section class="dg-section">
+      <h3>📋 ภารกิจประจำวัน</h3>
+      <div id="dg-missions" class="dg-missions"></div>
     </section>
   </main>
+
+  <button type="button" id="dg-help-btn" class="dg-help-btn" aria-label="เปิดวิธีเล่น Dreamy Garden">?</button>
+
+  <div id="dg-shop-modal" class="dg-modal" role="dialog" aria-modal="true" aria-labelledby="dg-shop-title" hidden>
+    <div class="dg-modal-panel">
+      <div class="dg-modal-head">
+        <h3 id="dg-shop-title">ร้านค้าสวนแห่งความฝัน</h3>
+        <button type="button" class="dg-modal-close" data-dg-close="dg-shop-modal" aria-label="ปิด">✕</button>
+      </div>
+      <div id="dg-shop-tabs" class="dg-shop-tabs" role="tablist"></div>
+      <div id="dg-shop-content" class="dg-shop-content"></div>
+      <div class="dg-modal-actions">
+        <button type="button" class="dg-secondary-btn" data-dg-close="dg-shop-modal">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dg-decor-modal" class="dg-modal" role="dialog" aria-modal="true" aria-labelledby="dg-decor-title" hidden>
+    <div class="dg-modal-panel">
+      <div class="dg-modal-head">
+        <h3 id="dg-decor-title">🪑 ของตกแต่งของฉัน</h3>
+        <button type="button" class="dg-modal-close" data-dg-close="dg-decor-modal" aria-label="ปิด">✕</button>
+      </div>
+      <p class="dg-modal-lead">กดวางของตกแต่ง แล้วแตะช่องในสวนเพื่อจัดวางได้อย่างอิสระ</p>
+      <div id="dg-decor-inventory" class="dg-inventory-grid"></div>
+      <div class="dg-modal-actions">
+        <button type="button" class="dg-secondary-btn" data-dg-close="dg-decor-modal">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dg-level-modal" class="dg-modal" role="dialog" aria-modal="true" aria-labelledby="dg-level-title" hidden>
+    <div class="dg-modal-panel">
+      <div class="dg-modal-head">
+        <h3 id="dg-level-title">⭐ รายการปลดล็อกตามเลเวล</h3>
+        <button type="button" class="dg-modal-close" data-dg-close="dg-level-modal" aria-label="ปิด">✕</button>
+      </div>
+      <p class="dg-modal-lead">ทุกเลเวลจะได้รับรางวัลเป็นเหรียญ และปลดล็อกเมล็ดพันธุ์ ของตกแต่ง เครื่องมือ และพื้นที่สวนใหม่</p>
+      <div id="dg-level-list" class="dg-level-list"></div>
+      <div class="dg-modal-actions">
+        <button type="button" class="dg-secondary-btn" data-dg-close="dg-level-modal">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dg-friends-modal" class="dg-modal" role="dialog" aria-modal="true" aria-labelledby="dg-friends-title" hidden>
+    <div class="dg-modal-panel">
+      <div class="dg-modal-head">
+        <h3 id="dg-friends-title">👥 เพื่อนและสวนยอดนิยม</h3>
+        <button type="button" class="dg-modal-close" data-dg-close="dg-friends-modal" aria-label="ปิด">✕</button>
+      </div>
+      <form id="dg-friend-search-form" class="dg-friend-search">
+        <input type="text" id="dg-friend-search-input" placeholder="ค้นหาชื่อผู้เล่นหรือ Friend ID" autocomplete="off">
+        <button type="submit" class="dg-primary-btn">ค้นหา</button>
+      </form>
+      <p id="dg-friends-message" class="dg-form-message" role="status" aria-live="polite"></p>
+      <div id="dg-friend-results" class="dg-friends-section"></div>
+      <div id="dg-friend-incoming" class="dg-friends-section"></div>
+      <div id="dg-friend-sent" class="dg-friends-section"></div>
+      <div id="dg-friend-list" class="dg-friends-section"></div>
+      <div id="dg-popular-list" class="dg-friends-section"></div>
+      <div class="dg-modal-actions">
+        <button type="button" class="dg-secondary-btn" data-dg-close="dg-friends-modal">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dg-visit-modal" class="dg-modal" role="dialog" aria-modal="true" aria-labelledby="dg-visit-title" hidden>
+    <div class="dg-modal-panel dg-modal-wide">
+      <div class="dg-modal-head">
+        <h3 id="dg-visit-title">เยี่ยมชมสวนเพื่อน</h3>
+        <button type="button" class="dg-modal-close" data-dg-close="dg-visit-modal" aria-label="ปิด">✕</button>
+      </div>
+      <div id="dg-visit-content"></div>
+      <div class="dg-modal-actions">
+        <button type="button" id="dg-visit-heart" class="dg-primary-btn">❤️ กดหัวใจ</button>
+        <button type="button" class="dg-secondary-btn" data-dg-close="dg-visit-modal">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dg-showcase-modal" class="dg-modal" role="dialog" aria-modal="true" aria-labelledby="dg-showcase-title" hidden>
+    <div class="dg-modal-panel dg-modal-wide">
+      <div class="dg-modal-head">
+        <h3 id="dg-showcase-title">🏡 สวนของฉัน</h3>
+        <button type="button" class="dg-modal-close" data-dg-close="dg-showcase-modal" aria-label="ปิด">✕</button>
+      </div>
+      <div class="dg-showcase-form">
+        <input type="text" id="dg-garden-name-input" maxlength="40" placeholder="ตั้งชื่อสวนของฉัน">
+        <button type="button" id="dg-save-garden-name" class="dg-primary-btn">บันทึกชื่อสวน</button>
+      </div>
+      <p id="dg-showcase-message" class="dg-form-message" role="status" aria-live="polite"></p>
+      <div id="dg-garden-switch" class="dg-garden-switch"></div>
+      <p id="dg-showcase-hearts" class="dg-showcase-hearts"></p>
+      <div id="dg-showcase-preview"></div>
+      <div class="dg-modal-actions">
+        <button type="button" class="dg-secondary-btn" data-dg-close="dg-showcase-modal">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dg-tutorial-modal" class="dg-modal" role="dialog" aria-modal="true" aria-labelledby="dg-tutorial-title" hidden>
+    <div class="dg-modal-panel">
+      <div class="dg-modal-head">
+        <div class="dg-mascot" aria-hidden="true">🌷</div>
+        <h3 id="dg-tutorial-title">ยินดีต้อนรับสู่ Dreamy Garden</h3>
+      </div>
+      <div class="dg-tutorial-steps">
+        <div class="dg-tutorial-step"><span>1</span><div><strong>ขุดดินด้วยจอบ</strong> แตะช่องที่ยังไม่ได้ขุดในสวนเพื่อขุดดินก่อนปลูก</div></div>
+        <div class="dg-tutorial-step"><span>2</span><div><strong>เลือกเมล็ดพันธุ์</strong> เลือกเมล็ดจากกระเป๋า หรือรับเมล็ดทั่วไปฟรีจากร้านค้า</div></div>
+        <div class="dg-tutorial-step"><span>3</span><div><strong>ปลูกต้นไม้</strong> แตะช่องที่ขุดแล้วเพื่อปลูกเมล็ดที่เลือกไว้</div></div>
+        <div class="dg-tutorial-step"><span>4</span><div><strong>รดน้ำและเก็บเกี่ยว</strong> แตะต้นไม้เพื่อรดน้ำ เมื่อโตเต็มที่กดเก็บเกี่ยวใส่ตะกร้า</div></div>
+        <div class="dg-tutorial-step"><span>5</span><div><strong>ขายผลผลิต</strong> ขายดอกไม้ในตะกร้าเพื่อรับเหรียญ ไปซื้อเมล็ดและของตกแต่ง</div></div>
+      </div>
+      <p class="dg-modal-lead">เริ่มต้นด้วยสวนว่างเปล่า จอบ เหรียญเริ่มต้น และเมล็ดพันธุ์ทั่วไปฟรี!</p>
+      <div class="dg-modal-actions">
+        <button type="button" id="dg-tutorial-start" class="dg-primary-btn">เริ่มเล่นเลย</button>
+        <button type="button" class="dg-secondary-btn" data-dg-close="dg-tutorial-modal">ข้ามก่อน</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dg-discovery-toast" class="dg-discovery-toast" hidden>
+    <div class="dg-discovery-icon" id="dg-discovery-icon">🎁</div>
+    <div>
+      <strong id="dg-discovery-title">ค้นพบของลับ!</strong>
+      <p id="dg-discovery-text"></p>
+    </div>
+    <button type="button" id="dg-discovery-close" class="dg-secondary-btn">รับรางวัล</button>
+  </div>
 
   <script src="script.js"></script>
 </body>
